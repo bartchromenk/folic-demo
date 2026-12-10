@@ -14,12 +14,12 @@ import { resourceById, CATEGORY_LABEL, STATUS_LABEL, PAY_LABEL } from './data.js
 const STORE_KEY = 'folic-crm-sample-v1';
 
 const NAV = [
-  { key: 'dashboard', label: 'Today', icon: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z' },
-  { key: 'bookings', label: 'Bookings', icon: 'M5 4h14v17H5zM8 8h8M8 12h8M8 16h5' },
-  { key: 'calendar', label: 'Calendar', icon: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5' },
-  { key: 'members', label: 'Members', icon: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6' },
-  { key: 'storage', label: 'RV & boat storage', icon: 'M2 16V9h13l4 4h3v3M6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z' },
-  { key: 'rates', label: 'Price list', icon: 'M12 3v18M16 7H10a3 3 0 000 6h4a3 3 0 010 6H7' },
+  { key: 'dashboard', label: 'Today', short: 'Today', icon: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z' },
+  { key: 'bookings', label: 'Bookings', short: 'Bookings', icon: 'M5 4h14v17H5zM8 8h8M8 12h8M8 16h5' },
+  { key: 'calendar', label: 'Calendar', short: 'Calendar', icon: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5' },
+  { key: 'members', label: 'Members', short: 'Members', icon: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6' },
+  { key: 'storage', label: 'RV & boat storage', short: 'Storage', icon: 'M2 16V9h13l4 4h3v3M6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z' },
+  { key: 'rates', label: 'Price list', short: 'Prices', icon: 'M12 3v18M16 7H10a3 3 0 000 6h4a3 3 0 010 6H7' },
 ];
 
 function loadData() {
@@ -36,7 +36,7 @@ export default function App() {
     const fromHash = window.location.hash.slice(1);
     return NAV.some((n) => n.key === fromHash) ? fromHash : 'dashboard';
   });
-  const setView = (key) => { setViewState(key); window.history.replaceState(null, '', '#' + key); };
+  const setView = (key) => { setViewState(key); window.history.replaceState(null, '', '#' + key); window.scrollTo(0, 0); };
   const [bookingId, setBookingId] = useState(null);
   const [memberId, setMemberId] = useState(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -97,7 +97,8 @@ export default function App() {
           {NAV.map((n) => (
             <button key={n.key} className={'nav-item' + (view === n.key ? ' active' : '')} onClick={() => setView(n.key)}>
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={n.icon} /></svg>
-              <span>{n.label}</span>
+              <span className="nav-long">{n.label}</span>
+              <span className="nav-short">{n.short}</span>
               {n.key === 'bookings' && pendingCount > 0 && <em className="count">{pendingCount}</em>}
             </button>
           ))}
@@ -115,13 +116,13 @@ export default function App() {
             <div className="eyebrow">Demo date · sample data</div>
           </div>
           <div className="top-right">
-            <button className="jump-btn" onClick={() => setPaletteOpen(true)}>
+            <button className="jump-btn" onClick={() => setPaletteOpen(true)} aria-label="Search">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
               <span>Jump to anyone or anything</span>
               <kbd>Ctrl K</kbd>
             </button>
             <div className="menu-wrap">
-              <button className="season-pill as-btn" onClick={() => setExportOpen((o) => !o)} aria-expanded={exportOpen}>Export data ▾</button>
+              <button className="season-pill as-btn" onClick={() => setExportOpen((o) => !o)} aria-expanded={exportOpen}><span>Export<span className="desk-only"> data</span> ▾</span></button>
               {exportOpen && (
                 <div className="menu" onMouseLeave={() => setExportOpen(false)}>
                   {exports.map(([label, run]) => (
@@ -130,7 +131,7 @@ export default function App() {
                 </div>
               )}
             </div>
-            <div className="season-pill"><i />2027 season</div>
+            <div className="season-pill season-tag"><i />2027 season</div>
           </div>
         </header>
         {view === 'dashboard' && <Dashboard {...ctx} />}
@@ -139,6 +140,9 @@ export default function App() {
         {view === 'members' && <Members {...ctx} />}
         {view === 'storage' && <Storage {...ctx} />}
         {view === 'rates' && <Rates />}
+        <div className="mobile-foot">
+          Every name and booking here is made up for the demo. <button className="link" onClick={resetData}>Reset sample data</button>
+        </div>
       </main>
 
       {paletteOpen && <Palette nav={NAV} {...ctx} onClose={() => setPaletteOpen(false)} />}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { addDays, fmtDate, money, resourceById, TYPE_LABEL, TODAY, STATUS_LABEL, PAY_LABEL } from '../data.js';
-import { Card, Empty, PayBadge, StatusBadge, Who, SortTh, useSort, downloadCsv } from './ui.jsx';
+import { Card, Empty, PayBadge, StatusBadge, Who, SortTh, SortSelect, useSort, downloadCsv } from './ui.jsx';
 
 // One-click views: each is the question the office actually asks.
 const WEEK_OUT = addDays(TODAY, 7);
@@ -35,7 +35,7 @@ export default function Bookings({ bookings, memberById, openBooking }) {
     return true;
   });
 
-  const { sorted: rows, sort, toggle } = useSort(filtered, {
+  const { sorted: rows, sort, toggle, setSort } = useSort(filtered, {
     id: (b) => b.id,
     guest: (b) => memberById[b.memberId].last + ' ' + memberById[b.memberId].first,
     resource: (b) => resourceById[b.resourceId].name,
@@ -84,12 +84,13 @@ export default function Bookings({ bookings, memberById, openBooking }) {
               <option value="all">All resources</option>
               {Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-            <button className="btn ghost small" onClick={exportCsv} disabled={!rows.length}>Export to Excel (CSV)</button>
+            <SortSelect sort={sort} toggle={toggle} setSort={setSort} options={[['start', 'Check-in'], ['end', 'Check-out'], ['guest', 'Guest'], ['resource', 'Resource'], ['nights', 'Nights'], ['total', 'Total'], ['status', 'Status'], ['pay', 'Payment'], ['id', 'Booking number']]} />
+            <button className="btn ghost small" onClick={exportCsv} disabled={!rows.length}>Export<span className="desk-only"> to Excel (CSV)</span></button>
           </div>
         </div>
         {rows.length === 0 ? <Empty>Nothing in this view right now.</Empty> : (
           <div className="table-wrap">
-            <table>
+            <table className="cards t-bookings">
               <thead>
                 <tr>
                   <SortTh label="#" col="id" {...th} />
@@ -108,15 +109,15 @@ export default function Bookings({ bookings, memberById, openBooking }) {
                   const m = memberById[b.memberId];
                   return (
                     <tr key={b.id} onClick={() => openBooking(b.id)} className={b.status === 'cancelled' ? 'dim' : ''}>
-                      <td className="muted">{b.id}</td>
-                      <td><Who name={m.name} sub={m.number} /></td>
-                      <td>{resourceById[b.resourceId].name}{b.event && <span className="sub">{b.event}</span>}</td>
-                      <td>{fmtDate(b.start)}</td>
-                      <td>{fmtDate(b.end)}</td>
-                      <td className="num">{b.nights}</td>
-                      <td className="num">{money(b.total)}</td>
-                      <td><StatusBadge status={b.status} /></td>
-                      <td><PayBadge payStatus={b.payStatus} /></td>
+                      <td className="c-id muted">{b.id}</td>
+                      <td className="c-guest"><Who name={m.name} sub={m.number} /></td>
+                      <td className="c-res">{resourceById[b.resourceId].name}{b.event && <span className="sub">{b.event}</span>}</td>
+                      <td className="c-in">{fmtDate(b.start)}</td>
+                      <td className="c-out">{fmtDate(b.end)}</td>
+                      <td className="c-nights num">{b.nights}<span className="unit"> {b.nights === 1 ? 'night' : 'nights'}</span></td>
+                      <td className="c-total num">{money(b.total)}</td>
+                      <td className="c-status"><StatusBadge status={b.status} /></td>
+                      <td className="c-pay"><PayBadge payStatus={b.payStatus} /></td>
                     </tr>
                   );
                 })}
@@ -124,7 +125,7 @@ export default function Bookings({ bookings, memberById, openBooking }) {
             </table>
           </div>
         )}
-        <div className="table-foot">{rows.length} bookings · {money(total)} including HST · click any column heading to sort</div>
+        <div className="table-foot">{rows.length} bookings · {money(total)} including HST<span className="desk-only"> · click any column heading to sort</span></div>
       </Card>
     </div>
   );

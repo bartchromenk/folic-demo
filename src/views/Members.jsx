@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { CATEGORY_LABEL, fmtDate, money } from '../data.js';
-import { Card, Chips, Empty, Who, SortTh, useSort, downloadCsv } from './ui.jsx';
+import { Card, Chips, Empty, Who, SortTh, SortSelect, useSort, downloadCsv } from './ui.jsx';
 
 export default function Members({ members, bookings, openMember }) {
   const [q, setQ] = useState('');
@@ -29,7 +29,7 @@ export default function Members({ members, bookings, openMember }) {
     return true;
   });
 
-  const { sorted: rows, sort, toggle } = useSort(filtered, {
+  const { sorted: rows, sort, toggle, setSort } = useSort(filtered, {
     number: (m) => Number(m.number.slice(2)),
     name: (m) => m.last + ' ' + m.first,
     category: (m) => m.category,
@@ -65,13 +65,14 @@ export default function Members({ members, bookings, openMember }) {
           <option value="no">No season pass yet</option>
           <option value="nostay">Has not booked this season</option>
         </select>
+        <SortSelect sort={sort} toggle={toggle} setSort={setSort} options={[['name', 'Name'], ['spend', 'Booked this season'], ['stays', 'Stays'], ['last', 'Latest stay'], ['category', 'Category'], ['pass', 'Season pass'], ['city', 'City'], ['number', 'Member number']]} />
         <span className="spacer" />
-        <button className="btn ghost small" onClick={exportCsv} disabled={!rows.length}>Export to Excel (CSV)</button>
+        <button className="btn ghost small" onClick={exportCsv} disabled={!rows.length}>Export<span className="desk-only"> to Excel (CSV)</span></button>
       </div>
       <Card>
         {rows.length === 0 ? <Empty>No members match.</Empty> : (
           <div className="table-wrap">
-            <table>
+            <table className="cards t-members">
               <thead>
                 <tr>
                   <SortTh label="Member #" col="number" {...th} />
@@ -89,14 +90,14 @@ export default function Members({ members, bookings, openMember }) {
                   const s = stat(m);
                   return (
                     <tr key={m.id} onClick={() => openMember(m.id)}>
-                      <td className="muted">{m.number}</td>
-                      <td><Who name={m.name} sub={m.email} /></td>
-                      <td><span className={'badge cat-' + m.category}>{CATEGORY_LABEL[m.category]}</span></td>
-                      <td>{m.seasonPass ? <span className="badge pay-paid">2027 pass</span> : <span className="muted">None</span>}</td>
-                      <td>{m.city}</td>
-                      <td className="num">{s.count}</td>
-                      <td className="num">{money(s.spend)}</td>
-                      <td>{s.last ? fmtDate(s.last) : <span className="muted">None</span>}</td>
+                      <td className="c-num muted">{m.number}</td>
+                      <td className="c-name"><Who name={m.name} sub={m.email} /></td>
+                      <td className="c-cat"><span className={'badge cat-' + m.category}>{CATEGORY_LABEL[m.category]}</span></td>
+                      <td className={'c-pass' + (m.seasonPass ? '' : ' nil')}>{m.seasonPass ? <span className="badge pay-paid">2027 pass</span> : <span className="muted">None</span>}</td>
+                      <td className="c-city">{m.city}</td>
+                      <td className="c-stays num">{s.count}<span className="unit"> {s.count === 1 ? 'stay' : 'stays'}</span></td>
+                      <td className="c-spend num">{money(s.spend)}</td>
+                      <td className={'c-last' + (s.last ? '' : ' nil')}><span className="unit">last </span>{s.last ? fmtDate(s.last) : <span className="muted">None</span>}</td>
                     </tr>
                   );
                 })}
@@ -104,7 +105,7 @@ export default function Members({ members, bookings, openMember }) {
             </table>
           </div>
         )}
-        <div className="table-foot">{rows.length} members · click any column heading to sort</div>
+        <div className="table-foot">{rows.length} members<span className="desk-only"> · click any column heading to sort</span></div>
       </Card>
     </div>
   );

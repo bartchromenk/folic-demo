@@ -15,7 +15,7 @@ export default function Storage({ storage, memberById, openMember, updateStorage
       </div>
       <Card>
         <div className="table-wrap">
-          <table>
+          <table className="cards t-storage">
             <thead>
               <tr><th>ID</th><th>Owner</th><th>Unit</th><th className="num">Length</th><th>Plate</th><th>Stored</th><th>Transfers</th><th className="num">Monthly</th><th className="num">Total with HST</th><th>Payment</th></tr>
             </thead>
@@ -24,16 +24,16 @@ export default function Storage({ storage, memberById, openMember, updateStorage
                 const m = memberById[s.memberId];
                 return (
                   <tr key={s.id}>
-                    <td className="muted">{s.id}</td>
-                    <td><button className="link strong" onClick={() => openMember(m.id)}>{m.name}</button><div className="sub">{m.number}</div></td>
-                    <td>{s.type}<div className="sub">{s.make}</div></td>
-                    <td className="num">{s.lengthFt} ft</td>
-                    <td>{s.plate}</td>
-                    <td>{fmtDate(s.from)} to {fmtDate(addDays(s.from, s.months * 30), { year: 'numeric' })}<div className="sub">{s.months} months</div></td>
-                    <td>{[s.toCompound && 'To compound', s.toSite && 'To site'].filter(Boolean).join(', ') || <span className="muted">None</span>}</td>
-                    <td className="num">{money(s.monthly)}</td>
-                    <td className="num">{money(s.total)}</td>
-                    <td>
+                    <td className="c-id muted">{s.id}</td>
+                    <td className="c-owner"><button className="link strong" onClick={() => openMember(m.id)}>{m.name}</button><div className="sub">{m.number}</div></td>
+                    <td data-label="Unit">{s.type}<div className="sub">{s.make}</div></td>
+                    <td className="num" data-label="Length">{s.lengthFt} ft</td>
+                    <td data-label="Plate">{s.plate}</td>
+                    <td data-label="Stored">{fmtDate(s.from)} to {fmtDate(addDays(s.from, s.months * 30), { year: 'numeric' })}<div className="sub">{s.months} months</div></td>
+                    <td data-label="Transfers">{[s.toCompound && 'To compound', s.toSite && 'To site'].filter(Boolean).join(', ') || <span className="muted">None</span>}</td>
+                    <td className="num" data-label="Monthly">{money(s.monthly)}</td>
+                    <td className="num" data-label="Total with HST">{money(s.total)}</td>
+                    <td className="c-pay">
                       {s.paid
                         ? <span className="badge pay-paid">Paid</span>
                         : <button className="btn small ghost" onClick={() => updateStorage(s.id, { paid: true })}>Mark paid</button>}

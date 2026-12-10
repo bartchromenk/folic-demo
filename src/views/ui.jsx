@@ -11,7 +11,7 @@ export function useSort(rows, getters, initialKey, initialDir = 'asc') {
     return sort.dir === 'asc' ? cmp : -cmp;
   });
   const toggle = (key) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
-  return { sorted, sort, toggle };
+  return { sorted, sort, toggle, setSort };
 }
 
 export function SortTh({ label, col, sort, toggle, num }) {
@@ -20,6 +20,18 @@ export function SortTh({ label, col, sort, toggle, num }) {
     <th className={(num ? 'num ' : '') + 'sortable' + (active ? ' sorted' : '')} onClick={() => toggle(col)} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
       {label}<span className="sort-arrow">{active ? (sort.dir === 'asc' ? '↑' : '↓') : '↕'}</span>
     </th>
+  );
+}
+
+// Phone-sized replacement for the clickable column headings.
+export function SortSelect({ options, sort, toggle, setSort }) {
+  return (
+    <div className="sort-mobile">
+      <select value={sort.key} onChange={(e) => setSort({ key: e.target.value, dir: 'asc' })} aria-label="Sort by">
+        {options.map(([col, label]) => <option key={col} value={col}>Sort by {label.toLowerCase()}</option>)}
+      </select>
+      <button className="btn ghost small" onClick={() => toggle(sort.key)} aria-label="Reverse the order">{sort.dir === 'asc' ? '↑' : '↓'}</button>
+    </div>
   );
 }
 

@@ -44,7 +44,7 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
         <strong>{memberById[b.memberId].name}</strong>
         <span className="muted"> · {resourceById[b.resourceId].name}</span>
       </span>
-      <span className="muted">{kind === 'in' ? b.nights + (b.nights === 1 ? ' night' : ' nights') : 'checking out'}</span>
+      <span className="muted row-meta">{kind === 'in' ? b.nights + (b.nights === 1 ? ' night' : ' nights') : 'checking out'}</span>
       <PayBadge payStatus={b.payStatus} />
     </button>
   );
