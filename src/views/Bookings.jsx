@@ -6,6 +6,7 @@ import { Card, Empty, PayBadge, StatusBadge, Who, SortTh, SortSelect, useSort, d
 const WEEK_OUT = addDays(TODAY, 7);
 const VIEWS = [
   { key: 'current', label: 'Current and upcoming', test: (b) => b.end >= TODAY && b.status !== 'cancelled' },
+  { key: 'today', label: 'Arriving today', test: (b) => b.status !== 'cancelled' && b.start === TODAY },
   { key: 'approve', label: 'Needs approval', test: (b) => b.status === 'pending' },
   { key: 'arriving', label: 'Arriving in the next 7 days', test: (b) => b.status !== 'cancelled' && b.start >= TODAY && b.start < WEEK_OUT },
   { key: 'incamp', label: 'In camp right now', test: (b) => b.status === 'approved' && b.start <= TODAY && b.end > TODAY },
@@ -17,9 +18,9 @@ const VIEWS = [
   { key: 'all', label: 'Everything', test: () => true },
 ];
 
-export default function Bookings({ bookings, memberById, openBooking }) {
+export default function Bookings({ bookings, memberById, openBooking, initialView }) {
   const [q, setQ] = useState('');
-  const [viewKey, setViewKey] = useState('current');
+  const [viewKey, setViewKey] = useState(VIEWS.some((v) => v.key === initialView) ? initialView : 'current');
   const [type, setType] = useState('all');
   const view = VIEWS.find((v) => v.key === viewKey);
 

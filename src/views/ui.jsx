@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { STATUS_LABEL, PAY_LABEL } from '../data.js';
 
 // Click-to-sort for tables. `getters` maps a column key to the value to sort by.
@@ -108,6 +108,14 @@ export function Chips({ options, value, onChange }) {
 }
 
 export function Drawer({ title, subtitle, onClose, children }) {
+  // Esc closes the panel, and the page behind it stays still while it is open.
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = previous; };
+  }, [onClose]);
   return (
     <div className="drawer-wrap" onClick={onClose}>
       <aside className="drawer" onClick={(e) => e.stopPropagation()}>

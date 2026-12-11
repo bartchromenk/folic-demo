@@ -22,8 +22,8 @@ export function BookingDrawer({ booking: b, memberById, updateBooking, openMembe
       <div className="fields">
         <Field label="Name"><button className="link strong" onClick={() => openMember(m.id)}>{m.name}</button></Field>
         <Field label="Member">{m.number} · {CATEGORY_LABEL[m.category]}</Field>
-        <Field label="Email">{m.email}</Field>
-        <Field label="Phone">{m.phone}</Field>
+        <Field label="Email"><a className="link" href={'mailto:' + m.email}>{m.email}</a></Field>
+        <Field label="Phone"><a className="link" href={'tel:' + m.phone.replace(/[^0-9+]/g, '')}>{m.phone}</a></Field>
         <Field label="Party size">{b.people}</Field>
         <Field label="Booked on">{fmtDate(b.created, { year: 'numeric' })}</Field>
       </div>
@@ -94,8 +94,8 @@ export function MemberDrawer({ member: m, bookings, storage, updateMember, openB
         <button className="btn ghost small" onClick={exportMember}>Export this member</button>
       </div>
       <div className="fields">
-        <Field label="Email">{m.email}</Field>
-        <Field label="Phone">{m.phone}</Field>
+        <Field label="Email"><a className="link" href={'mailto:' + m.email}>{m.email}</a></Field>
+        <Field label="Phone"><a className="link" href={'tel:' + m.phone.replace(/[^0-9+]/g, '')}>{m.phone}</a></Field>
         <Field label="City">{m.city}</Field>
         <Field label="Booked this season">{money(spend)}</Field>
       </div>

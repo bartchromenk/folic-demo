@@ -90,11 +90,11 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
       </div>
 
       <div className="kpis no-print">
-        <div className="kpi"><div className="kpi-num">{arrivals.length}</div><div className="kpi-label">Arriving today</div></div>
-        <div className="kpi"><div className="kpi-num">{departures.length}</div><div className="kpi-label">Departing today</div></div>
-        <div className="kpi"><div className="kpi-num">{unitsTonight}<span className="kpi-of"> / {SINGLE_UNITS.length}</span></div><div className="kpi-label">Cabins and cottage occupied tonight</div></div>
-        <div className={'kpi' + (pending.length ? ' warn' : '')}><div className="kpi-num">{pending.length}</div><div className="kpi-label">Waiting for approval</div></div>
-        <div className="kpi"><div className="kpi-num">{money0(outstanding)}</div><div className="kpi-label">e-Transfers not yet received</div></div>
+        <button className="kpi" onClick={() => setView('bookings', 'today')}><div className="kpi-num">{arrivals.length}</div><div className="kpi-label">Arriving today</div></button>
+        <button className="kpi" onClick={() => setView('bookings', 'out')}><div className="kpi-num">{departures.length}</div><div className="kpi-label">Departing today</div></button>
+        <button className="kpi" onClick={() => setView('calendar')}><div className="kpi-num">{unitsTonight}<span className="kpi-of"> / {SINGLE_UNITS.length}</span></div><div className="kpi-label">Cabins and cottage occupied tonight</div></button>
+        <button className={'kpi' + (pending.length ? ' warn' : '')} onClick={() => setView('bookings', 'approve')}><div className="kpi-num">{pending.length}</div><div className="kpi-label">Waiting for approval</div></button>
+        <button className="kpi" onClick={() => setView('bookings', 'unpaid')}><div className="kpi-num">{money0(outstanding)}</div><div className="kpi-label">e-Transfers not yet received</div></button>
         <div className="kpi"><div className="kpi-num">{money0(revenue)}</div><div className="kpi-label">Paid this season, before HST</div></div>
       </div>
 
@@ -107,7 +107,7 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
           {departures.map((b) => row(b, 'out'))}
         </Card>
 
-        <Card title="Needs your attention" action={<button className="link" onClick={() => setView('bookings')}>All bookings</button>}>
+        <Card title="Needs your attention" action={<button className="link" onClick={() => setView('bookings', 'approve')}>See all</button>}>
           {pending.length + awaiting.length === 0 && <Empty>Nothing waiting. All caught up.</Empty>}
           {pending.slice(0, 5).map((b) => (
             <div key={'p' + b.id} className="list-row static">
@@ -119,7 +119,7 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
               <button className="btn small" onClick={() => updateBooking(b.id, { status: 'approved', payStatus: b.method === 'card' ? 'paid' : 'awaiting_etransfer' })}>Approve</button>
             </div>
           ))}
-          {pending.length > 5 && <div className="more">and {pending.length - 5} more pending</div>}
+          {pending.length > 5 && <button className="link more" onClick={() => setView('bookings', 'approve')}>and {pending.length - 5} more pending, see them all</button>}
           {awaiting.filter((b) => b.status === 'approved').slice(0, 4).map((b) => (
             <div key={'a' + b.id} className="list-row static">
               <span className="grow" onClick={() => openBooking(b.id)} role="button">

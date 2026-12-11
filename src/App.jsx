@@ -8,10 +8,13 @@ import Storage from './views/Storage.jsx';
 import Rates from './views/Rates.jsx';
 import { BookingDrawer, MemberDrawer } from './views/Drawers.jsx';
 import Palette from './views/Palette.jsx';
+import Login from './views/Login.jsx';
 import { downloadCsv } from './views/ui.jsx';
 import { resourceById, CATEGORY_LABEL, STATUS_LABEL, PAY_LABEL } from './data.js';
 
 const STORE_KEY = 'folic-crm-sample-v1';
+const SESSION_KEY = 'folic-crm-demo-signed-in';
+const viewFromHash = () => window.location.hash.slice(1);
 
 const NAV = [
   { key: 'dashboard', label: 'Today', short: 'Today', icon: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z' },
@@ -32,11 +35,33 @@ function loadData() {
 
 export default function App() {
   const [data, setData] = useState(loadData);
-  const [view, setViewState] = useState(() => {
-    const fromHash = window.location.hash.slice(1);
-    return NAV.some((n) => n.key === fromHash) ? fromHash : 'dashboard';
-  });
-  const setView = (key) => { setViewState(key); window.history.replaceState(null, '', '#' + key); window.scrollTo(0, 0); };
+  const [signedIn, setSignedIn] = useState(() => { try { return localStorage.getItem(SESSION_KEY) === '1'; } catch (e) { return false; } });
+  const signIn = () => { try { localStorage.setItem(SESSION_KEY, '1'); } catch (e) { /* stay signed in for this visit only */ } setSignedIn(true); };
+  const signOut = () => { try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* nothing stored */ } setBookingId(null); setMemberId(null); setSignedIn(false); };
+
+  const [view, setViewState] = useState(() => (NAV.some((n) => n.key === viewFromHash()) ? viewFromHash() : 'dashboard'));
+  const [bookingsView, setBookingsView] = useState(null);
+  // Each screen change is a history entry, so the browser or phone Back button works.
+  const setView = (key, sub) => {
+    setBookingsView(sub || null);
+    if (viewFromHash() !== key) window.location.hash = key;
+    setViewState(key);
+    window.scrollTo(0, 0);
+  };
+  useEffect(() => {
+    const onHash = () => setViewState(NAV.some((n) => n.key === viewFromHash()) ? viewFromHash() : 'dashboard');
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  useEffect(() => { document.title = NAV.find((n) => n.key === view).label + ' · FOLIC Camp Manager'; }, [view]);
+
+  const [toast, setToast] = useState(null);
+  const notify = (text) => setToast({ text, id: Date.now() });
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(timer);
+  }, [toast]);
   const [bookingId, setBookingId] = useState(null);
   const [memberId, setMemberId] = useState(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -56,18 +81,29 @@ export default function App() {
 
   const memberById = useMemo(() => Object.fromEntries(data.members.map((m) => [m.id, m])), [data.members]);
 
-  const updateBooking = (id, patch) =>
+  // Every change confirms itself with a short message, so staff can see it took.
+  const updateBooking = (id, patch) => {
     setData((d) => ({ ...d, bookings: d.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)) }));
-  const updateMember = (id, patch) =>
+    if (patch.status === 'approved') notify('Booking #' + id + ' approved');
+    else if (patch.status === 'cancelled') notify('Booking #' + id + ' cancelled');
+    else if (patch.status === 'pending') notify('Booking #' + id + ' reopened as pending');
+    else if (patch.payStatus === 'paid') notify('Payment received for booking #' + id);
+  };
+  const updateMember = (id, patch) => {
     setData((d) => ({ ...d, members: d.members.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
-  const updateStorage = (id, patch) =>
+    if ('seasonPass' in patch) notify(patch.seasonPass ? '2027 season pass added' : 'Season pass removed');
+    else if ('category' in patch) notify('Membership category updated');
+  };
+  const updateStorage = (id, patch) => {
     setData((d) => ({ ...d, storage: d.storage.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
-  const resetData = () => { setBookingId(null); setMemberId(null); setData(buildSampleData()); };
+    if (patch.paid) notify('Storage unit ' + id + ' marked paid');
+  };
+  const resetData = () => { setBookingId(null); setMemberId(null); setData(buildSampleData()); notify('Sample data reset'); };
 
   const openBooking = (id) => { setMemberId(null); setBookingId(id); };
   const openMember = (id) => { setBookingId(null); setMemberId(id); };
 
-  const ctx = { ...data, memberById, openBooking, openMember, updateBooking, updateMember, updateStorage, setView };
+  const ctx = { ...data, memberById, openBooking, openMember, updateBooking, updateMember, updateStorage, setView, notify };
   const exports = [
     ['All bookings (Excel)', () => downloadCsv('folic-all-bookings.csv',
       ['Booking #', 'Guest', 'Member #', 'Email', 'Phone', 'Resource', 'Check-in', 'Check-out', 'Nights', 'Subtotal', 'HST', 'Total', 'Status', 'Payment', 'Notes'],
@@ -88,6 +124,8 @@ export default function App() {
   const booking = bookingId && data.bookings.find((b) => b.id === bookingId);
   const member = memberId && memberById[memberId];
 
+  if (!signedIn) return <Login onSignIn={signIn} />;
+
   return (
     <div className="app">
       <aside className="sidebar">
@@ -106,6 +144,7 @@ export default function App() {
         <div className="sidebar-foot">
           <div className="sample-note">Every name and booking here is made up for the demo.</div>
           <button className="link" onClick={resetData}>Reset sample data</button>
+          <button className="link sign-out" onClick={signOut}>Sign out</button>
         </div>
       </aside>
 
@@ -123,10 +162,11 @@ export default function App() {
             </button>
             <div className="menu-wrap">
               <button className="season-pill as-btn" onClick={() => setExportOpen((o) => !o)} aria-expanded={exportOpen}><span>Export<span className="desk-only"> data</span> ▾</span></button>
+              {exportOpen && <div className="menu-backdrop" onClick={() => setExportOpen(false)} />}
               {exportOpen && (
-                <div className="menu" onMouseLeave={() => setExportOpen(false)}>
+                <div className="menu">
                   {exports.map(([label, run]) => (
-                    <button key={label} onClick={() => { run(); setExportOpen(false); }}>{label}</button>
+                    <button key={label} onClick={() => { run(); setExportOpen(false); notify(label.replace(/ \(.*/, '') + ' downloaded'); }}>{label}</button>
                   ))}
                 </div>
               )}
@@ -135,16 +175,17 @@ export default function App() {
           </div>
         </header>
         {view === 'dashboard' && <Dashboard {...ctx} />}
-        {view === 'bookings' && <Bookings {...ctx} />}
+        {view === 'bookings' && <Bookings {...ctx} initialView={bookingsView} />}
         {view === 'calendar' && <CalendarView {...ctx} />}
         {view === 'members' && <Members {...ctx} />}
         {view === 'storage' && <Storage {...ctx} />}
         {view === 'rates' && <Rates />}
         <div className="mobile-foot">
-          Every name and booking here is made up for the demo. <button className="link" onClick={resetData}>Reset sample data</button>
+          Every name and booking here is made up for the demo.<br /><button className="link" onClick={resetData}>Reset sample data</button> · <button className="link" onClick={signOut}>Sign out</button>
         </div>
       </main>
 
+      {toast && <div key={toast.id} className="toast" role="status">{toast.text}</div>}
       {paletteOpen && <Palette nav={NAV} {...ctx} onClose={() => setPaletteOpen(false)} />}
       {booking && <BookingDrawer booking={booking} {...ctx} onClose={() => setBookingId(null)} />}
       {member && <MemberDrawer member={member} {...ctx} onClose={() => setMemberId(null)} />}
