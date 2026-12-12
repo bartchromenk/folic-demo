@@ -79,8 +79,8 @@ const storageSections = [
     rows: [{
       key: 'member', title: 'Charged when the owner is not already a seasonal member',
       fields: [
-        { id: 'sto_fee_full', label: 'Full or Family', kind: 'price', value: '250', draws: [{ ...cell(506.5, 208.3, 16), baseline: 217.34, size: 9.96 }] },
-        { id: 'sto_fee_assoc', label: 'Associate or Friend', kind: 'price', value: '275', draws: [{ ...cell(507, 249.0, 16), baseline: 258.02, size: 9.96 }] },
+        { id: 'sto_fee_full', label: 'Full or Family', kind: 'price', wide: true, value: '250', draws: [{ ...cell(506.5, 208.3, 16), baseline: 217.34, size: 9.96 }] },
+        { id: 'sto_fee_assoc', label: 'Associate or Friend', kind: 'price', wide: true, value: '275', draws: [{ ...cell(507, 249.0, 16), baseline: 258.02, size: 9.96 }] },
       ],
     }],
   },

@@ -36,6 +36,15 @@ export default function Forms({ notify }) {
   const [values, setValues] = useState(loadEdits);
   const [highlight, setHighlight] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [previewSeen, setPreviewSeen] = useState(true);
+  // Phones: the preview sits below the boxes, so offer a shortcut while it is off screen.
+  useEffect(() => {
+    const el = document.querySelector('.form-preview-card');
+    if (!el || !('IntersectionObserver' in window)) return undefined;
+    const io = new IntersectionObserver(([e]) => setPreviewSeen(e.isIntersecting), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const doc = DOCS.find((d) => d.key === docKey);
   const fields = fieldsOf(doc);
 
@@ -87,6 +96,12 @@ export default function Forms({ notify }) {
           </button>
         ))}
       </div>
+
+      {!previewSeen && (
+        <button className="jump-preview" onClick={() => document.querySelector('.form-preview-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          See the preview ↓
+        </button>
+      )}
 
       <div className="forms-grid">
         <div>
