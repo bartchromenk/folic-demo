@@ -6,6 +6,7 @@ import CalendarView from './views/CalendarView.jsx';
 import Members from './views/Members.jsx';
 import Storage from './views/Storage.jsx';
 import Rates from './views/Rates.jsx';
+import Forms from './views/Forms.jsx';
 import { BookingDrawer, MemberDrawer } from './views/Drawers.jsx';
 import Palette from './views/Palette.jsx';
 import Login from './views/Login.jsx';
@@ -22,6 +23,7 @@ const NAV = [
   { key: 'calendar', label: 'Calendar', short: 'Calendar', icon: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5' },
   { key: 'members', label: 'Members', short: 'Members', icon: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6' },
   { key: 'storage', label: 'RV & boat storage', short: 'Storage', icon: 'M2 16V9h13l4 4h3v3M6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z' },
+  { key: 'forms', label: 'Forms', short: 'Forms', icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4' },
   { key: 'rates', label: 'Price list', short: 'Prices', icon: 'M12 3v18M16 7H10a3 3 0 000 6h4a3 3 0 010 6H7' },
 ];
 
@@ -179,6 +181,7 @@ export default function App() {
         {view === 'calendar' && <CalendarView {...ctx} />}
         {view === 'members' && <Members {...ctx} />}
         {view === 'storage' && <Storage {...ctx} />}
+        {view === 'forms' && <Forms notify={notify} />}
         {view === 'rates' && <Rates />}
         <div className="mobile-foot">
           Every name and booking here is made up for the demo.<br /><button className="link" onClick={resetData}>Reset sample data</button> · <button className="link" onClick={signOut}>Sign out</button>

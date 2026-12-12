@@ -561,3 +561,39 @@ a.link { text-decoration: none; }
 }
 @media (max-width: 480px) { .login-card { padding: 28px 22px 24px; border-radius: 18px; } }
 @media print { .toast, .login { display: none !important; } }
+
+/* Forms editor */
+.forms-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px; align-items: start; }
+.form-preview-card { position: sticky; top: 20px; }
+.form-status { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.form-row { padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.form-row:first-of-type { border-top: 0; padding-top: 2px; }
+.form-row-title { font-weight: 600; color: var(--ink); margin-bottom: 8px; }
+.form-fields { display: flex; flex-wrap: wrap; gap: 10px 12px; }
+.form-field { display: flex; flex-direction: column; width: 104px; }
+.form-field.wide { width: 220px; }
+.form-field > span { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.form-field input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px 9px 22px; font: inherit; font-weight: 600; color: var(--ink); background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ctext x='8' y='15' font-family='Arial' font-size='13' fill='%238a8580'%3E$%3C/text%3E%3C/svg%3E") no-repeat 2px center; font-variant-numeric: tabular-nums; }
+.form-field.wide input { padding-left: 10px; background-image: none; width: 104px; }
+.form-field input:focus { outline: none; border-color: var(--wine); box-shadow: 0 0 0 3px var(--wine-tint); }
+.form-field.changed input { border-color: #e5a93a; background-color: var(--amber-soft); }
+.form-field .link { font-size: 12px; text-align: left; margin-top: 3px; color: var(--amber); }
+.form-hint { font-size: 12.5px; color: var(--muted); margin: 12px 0 0; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.form-preview { position: relative; container-type: inline-size; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.form-preview img { display: block; width: 100%; height: auto; }
+.form-overlay { position: absolute; display: flex; align-items: center; justify-content: center; background: #fff; color: #000; font: bold 1.634cqw/1 Arial, Helvetica, sans-serif; white-space: nowrap; }
+.form-overlay.year { justify-content: flex-start; padding-left: 0.16cqw; }
+.form-overlay.mark { background: #ffe9a8; box-shadow: 0 0 0 1px #e5a93a; }
+label.inline input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--wine); }
+@media (max-width: 1100px) {
+  .forms-grid { grid-template-columns: 1fr; gap: 0; }
+  .form-preview-card { position: static; }
+  .form-field { width: calc(33.33% - 8px); }
+  .form-field.wide { width: 100%; }
+  .form-field input { font-size: 16px; }
+  .page-head .toolbar > select { flex: 1 1 100%; }
+  .nav-item { font-size: 10px; }
+}
+@media (min-width: 700px) and (max-width: 1100px) { .form-field { width: 120px; } }
+@media print { .form-preview-card { position: static; } }
