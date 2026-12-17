@@ -1,4 +1,5 @@
 import React from 'react';
+import { LIVE } from '../live.js';
 import { addDays, fmtDate, money } from '../data.js';
 import { priceOf } from '../prices.js';
 import { Card } from './ui.jsx';
@@ -10,8 +11,8 @@ export default function Storage({ storage, memberById, openMember, updateStorage
     <div className="page">
       <div className="page-head"><h1>RV and boat storage</h1></div>
       <div className="kpis three">
-        <div className="kpi"><div className="kpi-num">{storage.length}</div><div className="kpi-label">Units booked for winter 2027 to 2028</div></div>
-        <div className="kpi"><div className="kpi-num">{feet} ft</div><div className="kpi-label">Total length in the compound</div></div>
+        <div className="kpi"><div className="kpi-num">{storage.length}</div><div className="kpi-label">{LIVE ? 'Storage applications on file' : 'Units booked for winter 2027 to 2028'}</div></div>
+        <div className="kpi"><div className="kpi-num">{feet} ft</div><div className="kpi-label">{LIVE ? 'Total length of those units' : 'Total length in the compound'}</div></div>
         <div className={'kpi' + (owed ? ' warn' : '')}><div className="kpi-num">{money(owed)}</div><div className="kpi-label">Not yet paid</div></div>
       </div>
       <Card>
@@ -30,14 +31,14 @@ export default function Storage({ storage, memberById, openMember, updateStorage
                     <td data-label="Unit">{s.type}<div className="sub">{s.make}</div></td>
                     <td className="num" data-label="Length">{s.lengthFt} ft</td>
                     <td data-label="Plate">{s.plate}</td>
-                    <td data-label="Stored">{fmtDate(s.from)} to {fmtDate(addDays(s.from, s.months * 30), { year: 'numeric' })}<div className="sub">{s.months} months</div></td>
+                    <td data-label="Stored">{fmtDate(s.from)} to {fmtDate(s.to || addDays(s.from, s.months * 30), { year: 'numeric' })}<div className="sub">{s.months} months</div></td>
                     <td data-label="Transfers">{[s.toCompound && 'To compound', s.toSite && 'To site'].filter(Boolean).join(', ') || <span className="muted">None</span>}</td>
                     <td className="num" data-label="Monthly">{money(s.monthly)}</td>
                     <td className="num" data-label="Total with HST">{money(s.total)}</td>
                     <td className="c-pay">
                       {s.paid
                         ? <span className="badge pay-paid">Paid</span>
-                        : <button className="btn small ghost" onClick={() => updateStorage(s.id, { paid: true })}>Mark paid</button>}
+                        : LIVE ? <span className="badge pay-awaiting_etransfer">Unpaid</span> : <button className="btn small ghost" onClick={() => updateStorage(s.id, { paid: true })}>Mark paid</button>}
                     </td>
                   </tr>
                 );

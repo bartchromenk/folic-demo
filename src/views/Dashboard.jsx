@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { buildBriefing, briefingText } from '../briefing.js';
-import { TODAY, addDays, fmtDate, weekday, money, money0, resourceById, RESOURCES, TYPE_LABEL } from '../data.js';
+import { LIVE } from '../live.js';
+import { SEASON, TODAY, addDays, fmtDate, weekday, money, money0, resourceById, RESOURCES, TYPE_LABEL } from '../data.js';
 import { Avatar, Card, Empty, PayBadge, downloadCsv } from './ui.jsx';
 
 const SINGLE_UNITS = RESOURCES.filter((r) => r.single && r.type !== 'hall');
@@ -23,7 +24,7 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
   const pending = bookings.filter((b) => b.status === 'pending');
   const awaiting = live.filter((b) => b.payStatus === 'awaiting_etransfer');
   const outstanding = awaiting.reduce((s, b) => s + b.total, 0);
-  const paid = bookings.filter((b) => b.status === 'approved' && b.payStatus === 'paid');
+  const paid = bookings.filter((b) => b.status === 'approved' && b.payStatus === 'paid' && b.start.startsWith(SEASON));
   const revenue = paid.reduce((s, b) => s + b.subtotal, 0);
 
   const days = Array.from({ length: 14 }, (_, i) => addDays(TODAY, i));
@@ -79,7 +80,7 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
                 <span className="roster-unit">{r.unit}</span>
                 <span className="grow">
                   <button className="link strong" onClick={() => openMember(r.booking.memberId)}>{r.name}</button>
-                  <span className="sub">{r.people} {r.people === 1 ? 'guest' : 'guests'} · until {fmtDate(r.until)}</span>
+                  <span className="sub">{r.people ? r.people + (r.people === 1 ? ' guest · ' : ' guests · ') : ''}until {fmtDate(r.until)}</span>
                 </span>
                 {r.arrivedToday && <span className="badge pay-card_on_file">Arrives today</span>}
                 <button className="link no-print" onClick={() => openBooking(r.booking.id)}>Booking</button>
@@ -116,7 +117,7 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
                 <span className="muted"> · {resourceById[b.resourceId].name} · {fmtDate(b.start)} to {fmtDate(b.end)}</span>
               </span>
               <span className="amount">{money(b.total)}</span>
-              <button className="btn small" onClick={() => updateBooking(b.id, { status: 'approved', payStatus: b.method === 'card' ? 'paid' : 'awaiting_etransfer' })}>Approve</button>
+              {!LIVE && <button className="btn small" onClick={() => updateBooking(b.id, { status: 'approved', payStatus: b.method === 'card' ? 'paid' : 'awaiting_etransfer' })}>Approve</button>}
             </div>
           ))}
           {pending.length > 5 && <button className="link more" onClick={() => setView('bookings', 'approve')}>and {pending.length - 5} more pending, see them all</button>}
@@ -127,7 +128,7 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
                 <span className="muted"> · e-Transfer for {resourceById[b.resourceId].name}, arrives {fmtDate(b.start)}</span>
               </span>
               <span className="amount">{money(b.total)}</span>
-              <button className="btn small ghost" onClick={() => updateBooking(b.id, { payStatus: 'paid' })}>Mark received</button>
+              {!LIVE && <button className="btn small ghost" onClick={() => updateBooking(b.id, { payStatus: 'paid' })}>Mark received</button>}
             </div>
           ))}
         </Card>

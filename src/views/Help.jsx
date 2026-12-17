@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
+import { LIVE } from '../live.js';
 import { Card } from './ui.jsx';
 
 const DONE_KEY = 'folic-crm-tour-v1';
 
 // A short practice run. Each step opens the screen it talks about.
-const TOUR = [
+const DEMO_TOUR = [
   { text: 'Read the daily briefing on the Today screen.', go: ['dashboard'] },
   { text: 'Approve one booking that is waiting.', go: ['bookings', 'approve'] },
   { text: 'Open a member and type a staff note.', go: ['members'] },
@@ -12,7 +13,7 @@ const TOUR = [
   { text: 'Change a name on the contact list.', go: ['contacts'] },
 ];
 
-const TOPICS = [
+const DEMO_TOPICS = [
   {
     key: 'morning', title: 'Start the day', go: ['dashboard'], open: 'Open Today',
     steps: [
@@ -123,6 +124,28 @@ const TOPICS = [
   },
 ];
 
+// In the live version, bookings are approved and paid in WordPress for now.
+const LIVE_TOPIC = {
+  key: 'wordpress', title: 'Approve, cancel or take a payment', go: ['bookings', 'approve'], open: 'Open Needs approval',
+  steps: [
+    'Use Needs approval or Waiting on e-Transfer in Bookings to see what is waiting, and note the booking number.',
+    'Sign in to WordPress on folic.ca, open Booking Calendar, and approve, cancel or mark the booking paid there.',
+    'Come back here. The change shows within about 5 minutes, or straight away if you press Check now.',
+  ],
+};
+const TOUR = LIVE ? DEMO_TOUR.filter((t) => t.go[1] !== 'approve') : DEMO_TOUR;
+const LIVE_STEPS = {
+  members: ['Open Members and search by name, member number, email or city.', 'Click a member to see their stays, storage and contact details.', 'Type a staff note at the bottom. It saves by itself, and other staff can see it.', 'Export to Excel saves the members you are looking at, so you can filter first and export only those.'],
+  storage: ['Open RV & boat storage to see every unit, its size, its plate and what is owed.', 'Payments are marked in WordPress for now.'],
+};
+const TOPICS = !LIVE ? DEMO_TOPICS : DEMO_TOPICS
+  .filter((t) => !['etransfer', 'cancel'].includes(t.key))
+  .map((t) => (t.key === 'approve' ? LIVE_TOPIC : {
+    ...t,
+    steps: LIVE_STEPS[t.key] || t.steps,
+    ...(t.key === 'prices' ? { title: 'Try a new price on the PDF forms', note: 'This does not change what folic.ca charges. Your changes clear when you leave.' } : {}),
+  }));
+
 export default function Help({ setView }) {
   const [done, setDone] = useState(() => { try { return JSON.parse(localStorage.getItem(DONE_KEY)) || []; } catch (e) { return []; } });
   const [q, setQ] = useState('');
@@ -141,9 +164,9 @@ export default function Help({ setView }) {
         <h1>How to use Camp Manager</h1>
         <button className="btn ghost no-print" onClick={() => window.print()}>Print this guide</button>
       </div>
-      <p className="lede">Short steps for everyday jobs. You cannot break anything here: this is a demo, and Reset sample data puts everything back.</p>
+      <p className="lede">Short steps for everyday jobs. {LIVE ? 'Nothing you do here changes a booking on folic.ca.' : 'You cannot break anything here: this is a demo, and Reset sample data puts everything back.'}</p>
 
-      <Card title="New here? Try these five things" className="no-print" action={<span className="muted">{done.length} of {TOUR.length} done</span>}>
+      <Card title={'New here? Try these ' + (TOUR.length === 5 ? 'five' : 'four') + ' things'} className="no-print" action={<span className="muted">{done.length} of {TOUR.length} done</span>}>
         {TOUR.map((t, i) => (
           <div key={t.text} className="tour-row">
             <label><input type="checkbox" checked={done.includes(i)} onChange={() => toggle(i)} /><span className={done.includes(i) ? 'tour-done' : ''}>{t.text}</span></label>
@@ -171,7 +194,18 @@ export default function Help({ setView }) {
               {t.note && <p className="help-note">{t.note}</p>}
             </section>
           ))}
-          {!needle && (
+          {!needle && LIVE && (
+            <section className="card help-topic">
+              <h2>Good to know</h2>
+              <ul>
+                <li>Bookings, members, storage and prices are read from folic.ca about every 5 minutes.</li>
+                <li>Staff notes and the contact list are saved here, and all staff can see them.</li>
+                <li>Exported files contain guest details. Keep them somewhere safe and delete them when you are done.</li>
+                <li>Sign out on shared computers. You are signed out automatically after 12 hours.</li>
+              </ul>
+            </section>
+          )}
+          {!needle && !LIVE && (
             <section className="card help-topic">
               <h2>What this demo does not do</h2>
               <ul>

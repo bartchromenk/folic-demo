@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CATEGORY_LABEL, fmtDate, money } from '../data.js';
+import { SEASON, CATEGORY_LABEL, fmtDate, money } from '../data.js';
 import { Card, Chips, Empty, Who, SortTh, SortSelect, useSort, downloadCsv } from './ui.jsx';
 
 export default function Members({ members, bookings, openMember }) {
@@ -10,7 +10,7 @@ export default function Members({ members, bookings, openMember }) {
   const stats = useMemo(() => {
     const s = {};
     bookings.forEach((b) => {
-      if (b.status === 'cancelled') return;
+      if (b.status === 'cancelled' || !b.start.startsWith(SEASON)) return;
       const x = (s[b.memberId] = s[b.memberId] || { count: 0, spend: 0, last: '' });
       x.count++;
       x.spend += b.total;
@@ -30,7 +30,7 @@ export default function Members({ members, bookings, openMember }) {
   });
 
   const { sorted: rows, sort, toggle, setSort } = useSort(filtered, {
-    number: (m) => Number(m.number.slice(2)),
+    number: (m) => m.number,
     name: (m) => m.last + ' ' + m.first,
     category: (m) => m.category,
     pass: (m) => (m.seasonPass ? 0 : 1),
@@ -61,7 +61,7 @@ export default function Members({ members, bookings, openMember }) {
         ]} />
         <select value={pass} onChange={(e) => setPass(e.target.value)} aria-label="Narrow members">
           <option value="any">Everyone</option>
-          <option value="yes">Has a 2027 season pass</option>
+          <option value="yes">Has a {SEASON} season pass</option>
           <option value="no">No season pass yet</option>
           <option value="nostay">Has not booked this season</option>
         </select>
@@ -93,7 +93,7 @@ export default function Members({ members, bookings, openMember }) {
                       <td className="c-num muted">{m.number}</td>
                       <td className="c-name"><Who name={m.name} sub={m.email} /></td>
                       <td className="c-cat"><span className={'badge cat-' + m.category}>{CATEGORY_LABEL[m.category]}</span></td>
-                      <td className={'c-pass' + (m.seasonPass ? '' : ' nil')}>{m.seasonPass ? <span className="badge pay-paid">2027 pass</span> : <span className="muted">None</span>}</td>
+                      <td className={'c-pass' + (m.seasonPass ? '' : ' nil')}>{m.seasonPass ? <span className="badge pay-paid">{SEASON} pass</span> : <span className="muted">None</span>}</td>
                       <td className="c-city">{m.city}</td>
                       <td className="c-stays num">{s.count}<span className="unit"> {s.count === 1 ? 'stay' : 'stays'}</span></td>
                       <td className="c-spend num">{money(s.spend)}</td>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { TODAY, addDays, diffDays, fmtDate, weekday, RESOURCES, resourceById } from '../data.js';
+import { TODAY, addDays, diffDays, fmtDate, weekday, RESOURCES } from '../data.js';
 import { Card } from './ui.jsx';
 
 const SPAN = 21;
@@ -77,7 +77,7 @@ export default function CalendarView({ bookings, memberById, openBooking }) {
         </div>
         <div className="legend">
           <span className="sw st-approved" /> Approved <span className="sw st-pending" /> Pending approval · Select a booking to open it.
-          {' '}{resourceById[1027].name} and {resourceById[1025].name} are not assigned to numbered sites, so they show a nightly count.
+          {SHARED.length > 0 && ' ' + SHARED.map((r) => r.name).join(' and ') + (SHARED.length === 1 ? ' is' : ' are') + ' not assigned to numbered sites, so they show a nightly count.'}
         </div>
       </Card>
     </div>

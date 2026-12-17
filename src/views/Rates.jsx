@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LIVE } from '../live.js';
 import { cleanPrice, tidyPrice } from '../forms.js';
 import { PRICE_DEFAULTS, PRICE_TABLES, changedPrices, formsPrinting } from '../prices.js';
 import { Card } from './ui.jsx';
@@ -10,7 +11,7 @@ export default function Rates({ prices, setPrices, setView, notify }) {
   const forms = formsPrinting(changed);
   const set = (id, value) => setPrices((p) => ({ ...p, [id]: value }));
   const undoAll = () => { setPrices((p) => ({ ...p, ...Object.fromEntries(changed.map((id) => [id, PRICE_DEFAULTS[id]]))})); notify('Prices put back'); };
-  const finish = () => { setEditing(false); if (changed.length) notify('Saved. The forms now use these prices'); };
+  const finish = () => { setEditing(false); if (changed.length) notify(LIVE ? 'The PDF forms now use these prices' : 'Saved. The forms now use these prices'); };
 
   const cell = (row, col, label) => {
     const id = row.ids[col];
@@ -37,13 +38,13 @@ export default function Rates({ prices, setPrices, setView, notify }) {
           ? <button className="btn" onClick={finish} disabled={missing}>Done</button>
           : <button className="btn" onClick={() => setEditing(true)}>Edit prices</button>}
       </div>
-      <p className="lede">Change a price once here and it changes on every form that prints it. All prices are before 13% HST.</p>
+      <p className="lede">{LIVE ? 'These are the prices folic.ca charges now. You can try new prices here to make updated PDF forms. The website prices do not change, and your changes clear when you leave.' : 'Change a price once here and it changes on every form that prints it.'} All prices are before 13% HST.</p>
 
       {(editing || changed.length > 0) && (
         <div className="notice" role="status">
           <div className="grow">
             {changed.length === 0
-              ? <span>Type over any price. Changes save as you go.</span>
+              ? <span>Type over any price.{LIVE ? '' : ' Changes save as you go.'}</span>
               : <><strong>{changed.length} {changed.length === 1 ? 'price' : 'prices'} changed, not on the website yet.</strong>{' '}
                   {missing ? 'Fill in the empty box to finish.' : forms.length ? 'Forms to update: ' + forms.map((f) => f.label).join('; ') + '.' : 'No printed form shows this price.'}</>}
           </div>
@@ -51,7 +52,7 @@ export default function Rates({ prices, setPrices, setView, notify }) {
             <div className="notice-actions">
               <button className="link" onClick={undoAll}>Undo all</button>
               {forms.length > 0 && <button className="btn ghost small" onClick={() => setView('forms', forms[0].key)}>Open the forms</button>}
-              <button className="btn small" disabled={missing} onClick={() => notify('Demo only: the full version updates folic.ca here')}>Publish to the website</button>
+              {!LIVE && <button className="btn small" disabled={missing} onClick={() => notify('Demo only: the full version updates folic.ca here')}>Publish to the website</button>}
             </div>
           )}
         </div>

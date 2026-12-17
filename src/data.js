@@ -3,7 +3,8 @@
 // FOLIC data. The shapes mirror the booking plugin's tables (resources,
 // bookings, members, storage) so the real data can be wired in later.
 
-export const TODAY = '2027-07-17'; // demo "today", mid-season so the screens have something to show
+export let TODAY = '2027-07-17'; // demo "today", mid-season so the screens have something to show
+export let SEASON = '2027';
 export const HST = 0.13;
 
 const toDate = (s) => new Date(s + 'T00:00:00Z');
@@ -25,7 +26,7 @@ export const money0 = (n) => '$' + Math.round(n).toLocaleString('en-CA');
 // ── Resources and the rates the sample bookings were charged ───────────────
 // The editable price list lives in prices.js and forms.js.
 const CABIN_IDS = [24, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
-export const RESOURCES = [
+export let RESOURCES = [
   ...CABIN_IDS.map((id, i) => ({
     id, name: 'Cabin #' + String(i + 1).padStart(2, '0'), type: 'cabin', night: 96, week: 546, single: true,
   })),
@@ -34,8 +35,17 @@ export const RESOURCES = [
   { id: 1027, name: 'Short Term Camping', type: 'camping', night: 58, week: 372, month: 948, season: 2520 },
   { id: 1025, name: 'Tent Site', type: 'tent', night: 58 },
 ];
-export const resourceById = Object.fromEntries(RESOURCES.map((r) => [r.id, r]));
+export let resourceById = Object.fromEntries(RESOURCES.map((r) => [r.id, r]));
 export const TYPE_LABEL = { cabin: 'Cabins', cottage: 'Cottage', hall: 'Hall', camping: 'RV camping', tent: 'Tent' };
+
+// Live mode: real dates and places replace the sample ones before any screen loads.
+export function useLiveData({ today, resources }) {
+  TODAY = today;
+  SEASON = today.slice(0, 4);
+  RESOURCES = resources;
+  resourceById = Object.fromEntries(resources.map((r) => [r.id, r]));
+  if (resources.some((r) => r.type === 'other')) TYPE_LABEL.other = 'Other';
+}
 
 export function lodgingCost(resource, nights) {
   let left = nights;
@@ -66,6 +76,7 @@ const LAST = ['Arsenault', 'Beauchamp', 'Carling', 'Desrochers', 'Eastman', 'Fon
 const CITIES = ['Manotick', 'Ottawa', 'Kemptville', 'Nepean', 'Kanata', 'Orleans', 'Gatineau', 'Smiths Falls', 'Carleton Place', 'Barrhaven'];
 const CATEGORIES = ['full', 'full', 'full', 'family', 'family', 'associate', 'associate', 'friend'];
 export const CATEGORY_LABEL = { full: 'Full', family: 'Family', associate: 'Associate', friend: 'Friend' };
+export const categoryOf = (m) => CATEGORY_LABEL[m.category] || 'Guest, no membership';
 
 function buildMembers() {
   const used = new Set();
@@ -197,5 +208,5 @@ export function buildSampleData() {
 
 export const STATUS_LABEL = { pending: 'Pending', approved: 'Approved', cancelled: 'Cancelled' };
 export const PAY_LABEL = {
-  paid: 'Paid', card_on_file: 'Card on file', awaiting_etransfer: 'Awaiting e-Transfer', refunded: 'Refunded', void: 'Not charged',
+  paid: 'Paid', card_on_file: 'Card on file', awaiting_etransfer: 'Awaiting e-Transfer', refunded: 'Refunded', void: 'Not charged', unpaid: 'Awaiting payment',
 };

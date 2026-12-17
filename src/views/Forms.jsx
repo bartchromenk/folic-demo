@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Card } from './ui.jsx';
+import { LIVE } from '../live.js';
 import { DOCS, PAGE, buildPdf, cleaner, fieldsOf, fitSize, roughWidth, tidyPrice } from '../forms.js';
 
 const pct = (n, of) => (n / of) * 100 + '%';
@@ -119,7 +120,7 @@ export default function Forms({ notify, prices: values, setPrices: setValues, in
 
             <div className="drawer-actions">
               <button className="btn" onClick={download} disabled={busy || empty}>{busy ? 'Making the PDF…' : 'Download the new PDF'}</button>
-              <button className="btn ghost" onClick={() => notify('Demo only: in the full version this replaces the PDF on the Forms page')}>Publish to the website</button>
+              {!LIVE && <button className="btn ghost" onClick={() => notify('Demo only: in the full version this replaces the PDF on the Forms page')}>Publish to the website</button>}
             </div>
             {empty && <p className="form-hint">Fill in every box before downloading.</p>}
             <p className="form-hint">{doc.note} Values you have not changed stay exactly as printed.</p>

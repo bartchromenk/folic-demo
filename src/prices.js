@@ -2,11 +2,15 @@
 // (see forms.js), so changing a price in either place changes it everywhere.
 import { DEFAULTS, DOCS, fieldsOf, toNumber } from './forms.js';
 
+import { LIVE } from './live.js';
+
 const PRICES_KEY = 'folic-crm-prices-v3';
 
 // Prices the booking forms charge but no PDF prints.
 const EXTRA = { tent_night: '58' };
 export const PRICE_DEFAULTS = { ...DEFAULTS, ...EXTRA };
+// Live mode: compare against what the website charges right now.
+export const useLivePrices = (prices) => Object.assign(PRICE_DEFAULTS, prices);
 
 export const PRICE_TABLES = [
   {
@@ -56,9 +60,11 @@ export const changedPrices = (prices) => PRICE_IDS.filter((id) => prices[id] !==
 export const formsPrinting = (ids) => DOCS.filter((d) => fieldsOf(d).some((f) => ids.includes(f.id)));
 
 export function loadPrices() {
+  if (LIVE) return { ...PRICE_DEFAULTS };
   try { return { ...PRICE_DEFAULTS, ...JSON.parse(localStorage.getItem(PRICES_KEY)) }; } catch (e) { return { ...PRICE_DEFAULTS }; }
 }
 export function savePrices(prices) {
+  if (LIVE) return; // drafts last for this visit, so an old draft never hides a new website price
   try { localStorage.setItem(PRICES_KEY, JSON.stringify(prices)); } catch (e) { /* edits stay for this visit only */ }
 }
 

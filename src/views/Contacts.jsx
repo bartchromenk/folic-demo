@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { LIVE } from '../live.js';
 import { sampleContacts } from '../data.js';
 import { MAX_CONTACTS, drawContacts } from '../contacts.js';
 import { Card, Empty } from './ui.jsx';
@@ -9,7 +10,7 @@ export default function Contacts({ contacts, setContacts, notify }) {
   const canvas = useRef(null);
   useEffect(() => { drawContacts(canvas.current, contacts); }, [contacts]);
 
-  const changed = JSON.stringify(contacts) !== JSON.stringify(sampleContacts());
+  const changed = !LIVE && JSON.stringify(contacts) !== JSON.stringify(sampleContacts());
   const full = contacts.length >= MAX_CONTACTS;
   const set = (id, key, value) => setContacts((list) => list.map((c) => (c.id === id ? { ...c, [key]: value } : c)));
   const move = (i, by) => setContacts((list) => { const next = [...list]; const [c] = next.splice(i, 1); next.splice(i + by, 0, c); return next; });
@@ -28,11 +29,11 @@ export default function Contacts({ contacts, setContacts, notify }) {
   return (
     <div className="page">
       <div className="page-head"><h1>Contact list</h1></div>
-      <p className="lede">Change who is on the Contact Us page. The picture redraws itself as you type.</p>
+      <p className="lede">{LIVE ? 'Keep the contact list up to date and download the picture. This does not change the website by itself.' : 'Change who is on the Contact Us page. The picture redraws itself as you type.'}</p>
       <div className="forms-grid">
         <Card title="Edit the list">
           <div className="form-status">
-            {changed ? <span className="badge st-pending">Changes not on the website yet</span> : <span className="badge">No changes yet</span>}
+            {changed ? <span className="badge st-pending">Changes not on the website yet</span> : <span className="badge">{LIVE ? 'Saved for all staff as you type' : 'No changes yet'}</span>}
             {changed && <button className="link" onClick={undoAll}>Undo all changes</button>}
           </div>
           {contacts.length === 0 && <Empty>No contacts left. Add one below.</Empty>}
@@ -57,7 +58,7 @@ export default function Contacts({ contacts, setContacts, notify }) {
           {full && <p className="form-hint">The page holds {MAX_CONTACTS} contacts. Remove one to add another.</p>}
           <div className="drawer-actions">
             <button className="btn" onClick={download} disabled={!contacts.length}>Download the new picture</button>
-            <button className="btn ghost" onClick={() => notify('Demo only: the full version updates Contact Us here')}>Publish to the website</button>
+            {!LIVE && <button className="btn ghost" onClick={() => notify('Demo only: the full version updates Contact Us here')}>Publish to the website</button>}
           </div>
         </Card>
         <Card title="Preview" className="form-preview-card">

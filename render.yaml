@@ -1,0 +1,27 @@
+# The private Camp Manager server. The public demo is a separate static site.
+services:
+  - type: web
+    name: folic-camp-manager
+    runtime: node
+    plan: 0.5c-512mb
+    region: ohio
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node server/server.mjs
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    disk:
+      name: camp-manager-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.24.0
+      - key: DATA_DIR
+        value: /var/data
+      - key: FOLIC_URL
+        value: https://folic.ca
+      - key: SETUP_CODE
+        generateValue: true
+      - key: FOLIC_KEY
+        sync: false

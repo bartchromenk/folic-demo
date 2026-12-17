@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { buildSampleData, TODAY, fmtLong } from './data.js';
+import { buildSampleData, sampleContacts, TODAY, fmtLong } from './data.js';
 import Dashboard from './views/Dashboard.jsx';
 import Bookings from './views/Bookings.jsx';
 import CalendarView from './views/CalendarView.jsx';
@@ -9,18 +9,20 @@ import Rates from './views/Rates.jsx';
 import Forms from './views/Forms.jsx';
 import Contacts from './views/Contacts.jsx';
 import Help from './views/Help.jsx';
+import Team from './views/Team.jsx';
+import { LIVE, api, saveSoon, flushSaves, isSaving } from './live.js';
 import { PRICE_DEFAULTS, loadPrices, savePrices } from './prices.js';
 import { BookingDrawer, MemberDrawer } from './views/Drawers.jsx';
 import Palette from './views/Palette.jsx';
 import Login from './views/Login.jsx';
 import { downloadCsv } from './views/ui.jsx';
-import { resourceById, CATEGORY_LABEL, STATUS_LABEL, PAY_LABEL } from './data.js';
+import { SEASON, categoryOf, resourceById, STATUS_LABEL, PAY_LABEL } from './data.js';
 
 const STORE_KEY = 'folic-crm-sample-v2';
 const SESSION_KEY = 'folic-crm-demo-signed-in';
 const viewFromHash = () => window.location.hash.slice(1);
 
-const NAV = [
+const ALL_NAV = [
   { key: 'dashboard', label: 'Today', short: 'Today', icon: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z' },
   { key: 'bookings', label: 'Bookings', short: 'Bookings', icon: 'M5 4h14v17H5zM8 8h8M8 12h8M8 16h5' },
   { key: 'calendar', label: 'Calendar', short: 'Calendar', icon: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5' },
@@ -31,10 +33,12 @@ const NAV = [
   { key: 'contacts', label: 'Contact list', short: 'Contacts', icon: 'M4 5h16v14H4zM9 12a2 2 0 100-4 2 2 0 000 4zM6 16c0-2 1.5-2.5 3-2.5s3 .5 3 2.5M14.5 9.5H18M14.5 13H18' },
   { key: 'help', label: 'How to use', short: 'How to use', icon: 'M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9.5a2.5 2.5 0 113.5 2.300c-.7.4-1 .9-1 1.700M12 16.800v.1' },
 ];
+const TEAM_NAV = { key: 'team', label: 'Staff accounts', short: 'Staff', icon: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M18 8v6M15 11h6' };
 // Phones show the first four screens as tabs and the rest behind More.
 const PHONE_TABS = 4;
 
-function loadData() {
+function loadData(live) {
+  if (live) return fromServer(live.data);
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY));
     if (saved && saved.bookings && saved.members && saved.storage && saved.contacts) return saved;
@@ -42,11 +46,21 @@ function loadData() {
   return buildSampleData();
 }
 
-export default function App() {
-  const [data, setData] = useState(loadData);
-  const [signedIn, setSignedIn] = useState(() => { try { return localStorage.getItem(SESSION_KEY) === '1'; } catch (e) { return false; } });
+// Contacts start with the positions only, until staff fill them in.
+const fromServer = ({ bookings, members, storage, contacts }) => ({
+  bookings, members, storage,
+  contacts: contacts || sampleContacts().map((c) => ({ ...c, name: '', email: '', phone: '' })),
+});
+
+export default function App({ live }) {
+  const NAV = live?.user.admin ? [...ALL_NAV, TEAM_NAV] : ALL_NAV;
+  const [data, setData] = useState(() => loadData(live));
+  const [syncInfo, setSyncInfo] = useState(live ? { at: live.data.syncedAt, error: live.data.syncError } : null);
+  const [signedIn, setSignedIn] = useState(() => { if (live) return true; try { return localStorage.getItem(SESSION_KEY) === '1'; } catch (e) { return false; } });
   const signIn = () => { try { localStorage.setItem(SESSION_KEY, '1'); } catch (e) { /* stay signed in for this visit only */ } setSignedIn(true); };
-  const signOut = () => { try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* nothing stored */ } setBookingId(null); setMemberId(null); setSignedIn(false); };
+  const signOut = async () => {
+    if (live) { await flushSaves(); await api('POST', 'logout', {}).catch(() => {}); window.location.replace('/'); return; }
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* nothing stored */ } setBookingId(null); setMemberId(null); setSignedIn(false); };
 
   const [view, setViewState] = useState(() => (NAV.some((n) => n.key === viewFromHash()) ? viewFromHash() : 'dashboard'));
   const [subView, setSubView] = useState(null); // the bookings view or form to open on
@@ -89,14 +103,39 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (live) return; // guest details are never kept in the browser
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) { /* storage unavailable: keep working in memory */ }
   }, [data]);
+
+  // Live: look for news every 5 minutes, without replacing a note someone is typing.
+  const refresh = async (now) => {
+    try {
+      if (isSaving()) await flushSaves();
+      const fresh = await api(now ? 'POST' : 'GET', now ? 'sync' : 'data', now ? {} : undefined);
+      if (fresh.today !== TODAY || fresh.resources.length !== live.data.resources.length) { window.location.reload(); return; }
+      if (!isSaving()) setData(fromServer(fresh));
+      setSyncInfo({ at: fresh.syncedAt, error: fresh.syncError });
+      if (now) notify(fresh.syncError || 'Up to date with folic.ca');
+    } catch (e) {
+      if (e.status === 401) window.location.reload();
+      else setSyncInfo((s) => ({ ...s, error: e.message }));
+    }
+  };
+  useEffect(() => {
+    if (!live) return undefined;
+    const timer = setInterval(() => refresh(false), 5 * 60e3);
+    const warn = (e) => { if (isSaving()) { flushSaves(); e.preventDefault(); } };
+    window.addEventListener('beforeunload', warn);
+    return () => { clearInterval(timer); window.removeEventListener('beforeunload', warn); };
+  }, []);
+  const saved = (error) => { if (error) notify('Not saved: ' + error.message); };
 
   const memberById = useMemo(() => Object.fromEntries(data.members.map((m) => [m.id, m])), [data.members]);
 
   // Every change confirms itself with a short message, so staff can see it took.
   const updateBooking = (id, patch) => {
     setData((d) => ({ ...d, bookings: d.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)) }));
+    if (live && 'notes' in patch) saveSoon('b' + id, 'notes', { kind: 'booking', id: String(id), text: patch.notes }, saved);
     if (patch.status === 'approved') notify('Booking #' + id + ' approved');
     else if (patch.status === 'cancelled') notify('Booking #' + id + ' cancelled');
     else if (patch.status === 'pending') notify('Booking #' + id + ' reopened as pending');
@@ -104,27 +143,32 @@ export default function App() {
   };
   const updateMember = (id, patch) => {
     setData((d) => ({ ...d, members: d.members.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
-    if ('seasonPass' in patch) notify(patch.seasonPass ? '2027 season pass added' : 'Season pass removed');
+    if (live && 'notes' in patch) saveSoon('m' + id, 'notes', { kind: 'member', id, text: patch.notes }, saved);
+    if ('seasonPass' in patch) notify(patch.seasonPass ? SEASON + ' season pass added' : 'Season pass removed');
     else if ('category' in patch) notify('Membership category updated');
   };
   const updateStorage = (id, patch) => {
     setData((d) => ({ ...d, storage: d.storage.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
     if (patch.paid) notify('Storage unit ' + id + ' marked paid');
   };
-  const setContacts = (change) => setData((d) => ({ ...d, contacts: change(d.contacts) }));
+  const setContacts = (change) => {
+    const contacts = change(data.contacts);
+    setData((d) => ({ ...d, contacts }));
+    if (live) saveSoon('contacts', 'contacts', { contacts }, saved);
+  };
   const resetData = () => { setBookingId(null); setMemberId(null); setData(buildSampleData()); setPrices({ ...PRICE_DEFAULTS }); notify('Sample data reset'); };
 
   const openBooking = (id) => { setMemberId(null); setBookingId(id); };
   const openMember = (id) => { setBookingId(null); setMemberId(id); };
 
-  const ctx = { ...data, memberById, openBooking, openMember, updateBooking, updateMember, updateStorage, setView, notify, prices, setPrices, setContacts };
+  const ctx = { ...data, members: data.members.filter((m) => m.category), memberById, openBooking, openMember, updateBooking, updateMember, updateStorage, setView, notify, prices, setPrices, setContacts };
   const exports = [
     ['All bookings (Excel)', () => downloadCsv('folic-all-bookings.csv',
       ['Booking #', 'Guest', 'Member #', 'Email', 'Phone', 'Resource', 'Check-in', 'Check-out', 'Nights', 'Subtotal', 'HST', 'Total', 'Status', 'Payment', 'Notes'],
       data.bookings.map((b) => { const m = memberById[b.memberId]; return [b.id, m.name, m.number, m.email, m.phone, resourceById[b.resourceId].name, b.start, b.end, b.nights, b.subtotal.toFixed(2), b.hst.toFixed(2), b.total.toFixed(2), STATUS_LABEL[b.status], PAY_LABEL[b.payStatus], b.notes]; }))],
     ['All members (Excel)', () => downloadCsv('folic-all-members.csv',
       ['Member #', 'First name', 'Last name', 'Category', 'Member since', 'Season pass', 'Email', 'Phone', 'City', 'Notes'],
-      data.members.map((m) => [m.number, m.first, m.last, CATEGORY_LABEL[m.category], m.since, m.seasonPass ? 'Yes' : 'No', m.email, m.phone, m.city, m.notes]))],
+      data.members.map((m) => [m.number, m.first, m.last, categoryOf(m), m.since, m.seasonPass ? 'Yes' : 'No', m.email, m.phone, m.city, m.notes]))],
     ['Storage units (Excel)', () => downloadCsv('folic-storage.csv',
       ['ID', 'Owner', 'Member #', 'Type', 'Make', 'Length ft', 'Plate', 'From', 'Months', 'Monthly', 'Total with HST', 'Paid'],
       data.storage.map((s) => { const m = memberById[s.memberId]; return [s.id, m.name, m.number, s.type, s.make, s.lengthFt, s.plate, s.from, s.months, s.monthly.toFixed(2), s.total.toFixed(2), s.paid ? 'Yes' : 'No']; }))],
@@ -139,6 +183,13 @@ export default function App() {
   const member = memberId && memberById[memberId];
 
   if (!signedIn) return <Login onSignIn={signIn} />;
+
+  const syncNote = live && (
+    <div className="sample-note">
+      Signed in as {live.user.name}.<br />{syncInfo.at ? 'Read from folic.ca at ' + new Date(syncInfo.at).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }) : ''}
+      {' '}<button className="link" onClick={() => refresh(true)}>Check now</button>
+    </div>
+  );
 
   return (
     <div className="app">
@@ -160,8 +211,10 @@ export default function App() {
           </button>
         </nav>
         <div className="sidebar-foot">
-          <div className="sample-note">Every name and booking here is made up for the demo.</div>
-          <button className="link" onClick={resetData}>Reset sample data</button>
+          {live ? syncNote : <>
+            <div className="sample-note">Every name and booking here is made up for the demo.</div>
+            <button className="link" onClick={resetData}>Reset sample data</button>
+          </>}
           <button className="link sign-out" onClick={signOut}>Sign out</button>
         </div>
       </aside>
@@ -170,7 +223,7 @@ export default function App() {
         <header className="topbar">
           <div>
             <div className="today">{fmtLong(TODAY)}</div>
-            <div className="eyebrow">Demo date · sample data</div>
+            <div className="eyebrow">{live ? 'Live from folic.ca, view only' : 'Demo date · sample data'}</div>
           </div>
           <div className="top-right">
             <button className="jump-btn" onClick={() => setPaletteOpen(true)} aria-label="Search">
@@ -189,9 +242,11 @@ export default function App() {
                 </div>
               )}
             </div>
-            <div className="season-pill season-tag"><i />2027 season</div>
+            <div className="season-pill season-tag"><i />{SEASON} season</div>
           </div>
         </header>
+        {syncInfo?.error && <div className="notice" role="alert"><div className="grow"><strong>Not up to date.</strong> {syncInfo.error} You are seeing the last copy that was read.</div></div>}
+        {view === 'team' && live?.user.admin && <Team user={live.user} notify={notify} />}
         {view === 'dashboard' && <Dashboard {...ctx} />}
         {view === 'bookings' && <Bookings {...ctx} initialView={subView} />}
         {view === 'calendar' && <CalendarView {...ctx} />}
@@ -202,7 +257,7 @@ export default function App() {
         {view === 'contacts' && <Contacts {...ctx} />}
         {view === 'help' && <Help setView={setView} />}
         <div className="mobile-foot">
-          Every name and booking here is made up for the demo.<br /><button className="link" onClick={resetData}>Reset sample data</button> · <button className="link" onClick={signOut}>Sign out</button>
+          {live ? syncNote : <>Every name and booking here is made up for the demo.<br /><button className="link" onClick={resetData}>Reset sample data</button></>} · <button className="link" onClick={signOut}>Sign out</button>
         </div>
       </main>
 

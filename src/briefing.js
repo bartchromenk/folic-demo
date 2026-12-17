@@ -2,7 +2,7 @@
 // In this prototype the sentences are assembled by rules, so they are always
 // exactly what the data says. A production version can hand the same facts to
 // an AI model to write a freer summary.
-import { TODAY, addDays, diffDays, fmtDate, money, resourceById } from './data.js';
+import { RESOURCES, TODAY, addDays, diffDays, fmtDate, money, resourceById } from './data.js';
 
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 const names = (list, max = 3) => {
@@ -36,16 +36,16 @@ export function buildBriefing(bookings, memberById) {
   const headline =
     plural(arrivals.length, 'party arrives', 'parties arrive') + ' today and ' +
     plural(departures.length, 'checks out', 'check out') + '. Tonight ' +
-    lodged.length + ' of 15 cabins and the cottage are occupied' +
+    lodged.length + ' of ' + RESOURCES.filter((r) => ['cabin', 'cottage'].includes(r.type) && r.single).length + ' cabins and the cottage are occupied' +
     (camping.length || tents.length
       ? ', with ' + [camping.length && plural(camping.length, 'RV party', 'RV parties'), tents.length && plural(tents.length, 'tent')].filter(Boolean).join(' and ') + ' on the grounds'
       : '') +
-    ', about ' + guestsTonight + ' guests in all.';
+    (guestsTonight ? ', about ' + guestsTonight + ' guests in all.' : '.');
 
   const points = [];
   if (arrivals.length) points.push({ tone: 'in', text: 'Arriving: ' + names(arrivals.map((b) => who(b) + ' (' + unit(b).name + ')')) + '.' });
   if (departures.length) points.push({ tone: 'out', text: 'Checking out by 11 am: ' + names(departures.map((b) => who(b) + ' (' + unit(b).name + ')')) + '.' });
-  hallToday.forEach((b) => points.push({ tone: 'info', text: 'The Conference Centre is booked today (' + (b.event || 'rental').toLowerCase() + '), ' + b.people + ' people, under ' + who(b) + '.' }));
+  hallToday.forEach((b) => points.push({ tone: 'info', text: 'The Conference Centre is booked today (' + (b.event || 'rental').toLowerCase() + ')' + (b.people ? ', ' + b.people + ' people' : '') + ', under ' + who(b) + '.' }));
   points.push(fresh.length
     ? { tone: 'new', text: plural(fresh.length, 'new booking request') + ' came in since yesterday, worth ' + money(fresh.reduce((s, b) => s + b.total, 0)) + ': ' + names(fresh.map((b) => who(b) + ' for ' + unit(b).name)) + '.' }
     : { tone: 'new', text: 'No new booking requests since yesterday.' });
@@ -65,7 +65,7 @@ export function buildBriefing(bookings, memberById) {
   return { headline, points, roster };
 }
 
-const RANK = { cabin: 0, cottage: 1, camping: 2, tent: 3 };
+const RANK = { cabin: 0, cottage: 1, camping: 2, tent: 3, other: 4 };
 
 export function briefingText(briefing) {
   return [
@@ -76,6 +76,6 @@ export function briefingText(briefing) {
     ...briefing.points.map((p) => '- ' + p.text),
     '',
     'In camp tonight:',
-    ...briefing.roster.map((r) => '- ' + r.unit + ': ' + r.name + ', ' + r.people + (r.people === 1 ? ' guest' : ' guests') + ', until ' + fmtDate(r.until)),
+    ...briefing.roster.map((r) => '- ' + r.unit + ': ' + r.name + (r.people ? ', ' + r.people + (r.people === 1 ? ' guest' : ' guests') : '') + ', until ' + fmtDate(r.until)),
   ].join('\n');
 }
