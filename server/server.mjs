@@ -140,25 +140,31 @@ const PUBLIC = {
     return { headers: { 'Set-Cookie': cookie('', 0) }, body: { ok: true } };
   },
 };
+async function summary(force) {
+  if (!summaryEnabled()) return { off: true };
+  try {
+    return await writeSummary(dataNow(), { force });
+  } catch (e) {
+    if (e instanceof Stop) throw e;
+    console.error('summary failed:', e.message);
+    const why = e instanceof Anthropic.AuthenticationError ? 'The Claude key on the server is not working.'
+      : e instanceof Anthropic.RateLimitError ? 'Claude is busy. Try again in a minute.'
+      : e instanceof Anthropic.APIError ? 'Claude could not be reached.'
+      : e.message;
+    throw new Stop(503, why);
+  }
+}
 const PRIVATE = {
   'GET /api/data': async () => {
     if (!snapshot || Date.now() - syncedAt > SYNC_EVERY) await sync();
     return dataNow();
   },
   'POST /api/sync': async () => { if (Date.now() - syncedAt > SYNC_STALE / 4) await sync(); return dataNow(); },
-  'GET /api/summary': async () => {
-    if (!summaryEnabled()) return { off: true };
-    try {
-      return await writeSummary(dataNow());
-    } catch (e) {
-      if (e instanceof Stop) throw e;
-      console.error('summary failed:', e.message);
-      const why = e instanceof Anthropic.AuthenticationError ? 'The Claude key on the server is not working.'
-        : e instanceof Anthropic.RateLimitError ? 'Claude is busy. Try again in a minute.'
-        : e instanceof Anthropic.APIError ? 'Claude could not be reached.'
-        : e.message;
-      throw new Stop(503, why);
-    }
+  'GET /api/summary': (req) => summary(false),
+  // The Refresh button: read folic.ca again, then have Claude write a new one.
+  'POST /api/summary': async () => {
+    if (summaryEnabled() && Date.now() - syncedAt > SYNC_STALE / 4) await sync();
+    return summary(true);
   },
   'POST /api/notes': (req, body) => {
     const notes = { booking: store.bookingNotes, member: store.memberNotes }[body.kind];

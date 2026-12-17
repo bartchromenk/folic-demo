@@ -7,7 +7,7 @@ import { Avatar, Card, Empty, PayBadge, downloadCsv } from './ui.jsx';
 const SINGLE_UNITS = RESOURCES.filter((r) => r.single && r.type !== 'hall');
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export default function Dashboard({ bookings, memberById, openBooking, openMember, updateBooking, setView }) {
+export default function Dashboard({ bookings, memberById, openBooking, openMember, updateBooking, setView, notify, refreshData }) {
   const rules = buildBriefing(bookings, memberById);
   // On the live site Claude writes the summary; the rule-built one shows while it loads or if it fails.
   const [ai, setAi] = useState({ state: LIVE ? 'loading' : 'off' });
@@ -20,6 +20,20 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
       .catch((e) => { if (!gone) setAi({ state: 'failed', error: e.message }); });
     return () => { gone = true; };
   }, [bookings]);
+  // Refresh: read folic.ca again and have Claude write a new briefing (once a minute at most).
+  const [writing, setWriting] = useState(false);
+  const rewrite = async () => {
+    setWriting(true);
+    try {
+      const out = await api('POST', 'summary', {});
+      setAi(out.off ? { state: 'off' } : { state: 'ready', ...out });
+      setPlain(false);
+      if (refreshData) await refreshData(false);
+    } catch (e) {
+      if (notify) notify(e.message); else setAi({ state: 'failed', error: e.message });
+    } finally { setWriting(false); }
+  };
+  const writtenAt = ai.at ? new Date(ai.at).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }) : '';
   const useAi = ai.state === 'ready' && !plain;
   const briefing = useAi ? { ...rules, headline: ai.headline, points: ai.points.map((text) => ({ text, tone: 'ai' })) } : rules;
   const [copied, setCopied] = useState(false);
@@ -70,6 +84,11 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
           <div className="card-head">
             <div className="brief-title"><span className="spark">✦</span><h2>Daily briefing</h2></div>
             <div className="toolbar no-print">
+              {LIVE && ai.state !== 'off' && (
+                <button className="btn ghost small" onClick={rewrite} disabled={writing || ai.state === 'loading'} title="Get the latest bookings and have Claude write a new briefing">
+                  {writing ? 'Writing…' : 'Refresh'}
+                </button>
+              )}
               <button className="btn ghost small" onClick={copyBriefing}>{copied ? 'Copied' : 'Copy'}</button>
               <button className="btn ghost small" onClick={() => window.print()}>Print</button>
             </div>
@@ -79,7 +98,8 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
             {briefing.points.map((p, i) => <li key={i} className={'tone-' + p.tone}>{p.text}</li>)}
           </ul>
           <div className="brief-foot">
-            {useAi ? 'Written by Claude from the bookings. Check the details before acting on them.'
+            {writing ? 'Claude is writing a new briefing…'
+              : useAi ? 'Written by Claude' + (writtenAt ? ' at ' + writtenAt : '') + ' from the bookings. Check the details before acting on them.'
               : ai.state === 'loading' ? 'Claude is writing today\'s summary…'
               : ai.state === 'failed' ? 'Claude summary not available (' + ai.error + '). Showing the standard briefing.'
               : 'Written automatically from today\'s bookings.'}

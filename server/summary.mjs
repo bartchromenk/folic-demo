@@ -63,10 +63,13 @@ export function factSheet(d) {
 }
 
 // A new summary only when the facts change, not on every 5-minute read of folic.ca.
-export async function writeSummary(d) {
+// force: staff pressed Refresh, so write a fresh one even if nothing changed,
+// but at most once a minute.
+export const REFRESH_GAP = 60e3;
+export async function writeSummary(d, { force = false } = {}) {
   const facts = factSheet(d);
   const key = createHash('sha256').update(facts).digest('hex');
-  if (cached?.key === key) return cached.out;
+  if (cached && (force ? Date.now() - cached.out.at < REFRESH_GAP : cached.key === key)) return cached.out;
   if (usedToday.day !== d.today) usedToday = { day: d.today, n: 0 };
   if (usedToday.n >= DAILY_LIMIT) throw new Error('The summary limit for today has been reached.');
   usedToday.n++;

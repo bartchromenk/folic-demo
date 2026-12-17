@@ -161,7 +161,7 @@ export default function App({ live }) {
   const openBooking = (id) => { setMemberId(null); setBookingId(id); };
   const openMember = (id) => { setBookingId(null); setMemberId(id); };
 
-  const ctx = { ...data, members: data.members.filter((m) => m.category), memberById, openBooking, openMember, updateBooking, updateMember, updateStorage, setView, notify, prices, setPrices, setContacts };
+  const ctx = { ...data, members: data.members.filter((m) => m.category), memberById, openBooking, openMember, updateBooking, updateMember, updateStorage, setView, notify, refreshData: refresh, prices, setPrices, setContacts };
   const exports = [
     ['All bookings (Excel)', () => downloadCsv('folic-all-bookings.csv',
       ['Booking #', 'Guest', 'Member #', 'Email', 'Phone', 'Resource', 'Check-in', 'Check-out', 'Nights', 'Subtotal', 'HST', 'Total', 'Status', 'Payment', 'Notes'],
