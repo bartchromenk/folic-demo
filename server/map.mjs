@@ -125,5 +125,6 @@ export function mapSnapshot(snap, today) {
   }
 
   const members = [...people.values()].map(({ latest, ...m }) => ({ ...m, since: Number.isFinite(m.since) ? m.since : null, notes: '' }));
-  return { resources, bookings, members, storage, prices: mapPrices(snap.prices || {}), skipped };
+  // Plugin 1.78.0+ says whether Camp Manager may change bookings; older ones are read only.
+  return { resources, bookings, members, storage, prices: mapPrices(snap.prices || {}), skipped, canChange: snap.can_change === true };
 }

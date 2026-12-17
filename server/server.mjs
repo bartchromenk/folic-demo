@@ -60,6 +60,46 @@ function sync() {
   return running;
 }
 
+// ── Changes sent to folic.ca ─────────────────────────────────────────────
+// Each one runs the plugin's own code on folic.ca (same emails, same card
+// charges), then Camp Manager reads the bookings again so every screen agrees.
+const ACTIONS = new Set(['approve', 'mark_paid', 'pending', 'rejected', 'cancelled', 'edit', 'delete']);
+const busy = new Set(); // one change at a time per booking: a double tap must not charge twice
+async function change(body, me) {
+  const id = Number(body.id), action = String(body.action || '');
+  if (!Number.isInteger(id) || id <= 0 || !ACTIONS.has(action)) throw new Stop(400, 'That change is not possible.');
+  if (action === 'delete' && !me.admin) throw new Stop(403, 'Only an administrator can delete a booking.');
+  if (!FOLIC_KEY) throw new Stop(503, 'The connection key has not been added yet.');
+  if (busy.has(id)) throw new Stop(409, 'Booking #' + id + ' is already being changed. Wait a moment.');
+  busy.add(id);
+  try {
+    const send = { id, action, by: me.name };
+    if (action === 'approve') send.payment = body.payment === 'received' ? 'received' : 'later';
+    if (action === 'edit') send.fields = body.fields && typeof body.fields === 'object' ? body.fields : {};
+    let res;
+    try {
+      res = await fetch(FOLIC_URL.replace(/\/$/, '') + '/wp-json/pdm-crm/v1/booking', {
+        method: 'POST', headers: { 'X-FOLIC-Key': FOLIC_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(send), redirect: 'error', signal: AbortSignal.timeout(60e3),
+      });
+    } catch (e) {
+      // It may still have gone through: read folic.ca again before anyone tries twice.
+      await fresh();
+      throw new Stop(502, 'folic.ca did not answer. Check the booking before trying again.');
+    }
+    const out = await res.json().catch(() => ({}));
+    if (res.status === 401) throw new Stop(502, 'folic.ca refused the connection key.');
+    if (res.status === 403) throw new Stop(403, 'Changes from Camp Manager are turned off on folic.ca. An administrator can turn them on in WordPress under Booking Calendar, Camp Manager.');
+    if (res.status === 404 && out.code === 'rest_no_route') throw new Stop(502, 'folic.ca needs Booking Calendar 1.78.0 or later to take changes from Camp Manager.');
+    if (!res.ok) { await fresh(); throw new Stop(res.status === 404 ? 404 : 400, out.error || out.message || 'folic.ca did not make the change.'); }
+    console.log(`change by ${me.email}: #${id} ${action} -> ${out.code}`);
+    await fresh();
+    return { ok: out.ok !== false, code: out.code, error: out.error || '', data: dataNow() };
+  } finally { busy.delete(id); }
+}
+// A read already under way may have started before the change, so wait for it and read again.
+async function fresh() { if (running) await running; await sync(); }
+
 // ── Sign-in ────────────────────────────────────────────────────────────────
 const hashPassword = async (password, salt = randomBytes(16).toString('hex')) =>
   salt + ':' + (await scrypt(password, salt, 64, { N: 16384, r: 8, p: 5 })).toString('hex');
@@ -166,6 +206,7 @@ const PRIVATE = {
     if (summaryEnabled() && Date.now() - syncedAt > SYNC_STALE / 4) await sync();
     return summary(true);
   },
+  'POST /api/booking': (req, body, me) => change(body, me),
   'POST /api/notes': (req, body) => {
     const notes = { booking: store.bookingNotes, member: store.memberNotes }[body.kind];
     const id = str(body.id, 40);

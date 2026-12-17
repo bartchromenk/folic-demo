@@ -47,8 +47,8 @@ function loadData(live) {
 }
 
 // Contacts start with the positions only, until staff fill them in.
-const fromServer = ({ bookings, members, storage, contacts }) => ({
-  bookings, members, storage,
+const fromServer = ({ bookings, members, storage, contacts, canChange }) => ({
+  bookings, members, storage, canChange: !!canChange,
   contacts: contacts || sampleContacts().map((c) => ({ ...c, name: '', email: '', phone: '' })),
 });
 
@@ -141,6 +141,33 @@ export default function App({ live }) {
     else if (patch.status === 'pending') notify('Booking #' + id + ' reopened as pending');
     else if (patch.payStatus === 'paid') notify('Payment received for booking #' + id);
   };
+  // Live: approve, payment received, cancel, edit and delete run on folic.ca
+  // itself, then every screen is redrawn from what folic.ca now says.
+  const DONE = {
+    approved_charged: 'approved and marked paid. The guest has been emailed.',
+    approved_awaiting_payment: 'approved. The guest has been emailed that payment is due.',
+    marked_paid: 'marked paid. The guest has been emailed.',
+    updated: 'saved on folic.ca.',
+    deleted: 'deleted from folic.ca.',
+  };
+  const STATUS_DONE = { pending: 'moved back to pending.', rejected: 'rejected.', cancelled: 'cancelled.' };
+  const changeBooking = async (id, action, extra = {}) => {
+    try {
+      if (isSaving()) await flushSaves();
+      const out = await api('POST', 'booking', { id, action, ...extra });
+      setData(fromServer(out.data));
+      setSyncInfo({ at: out.data.syncedAt, error: out.data.syncError });
+      if (action === 'delete') setBookingId(null);
+      notify(out.code === 'approved_charge_failed'
+        ? 'Booking #' + id + ' approved, but the card was not charged: ' + out.error
+        : 'Booking #' + id + ' ' + (DONE[out.code] || STATUS_DONE[action] || 'updated.'));
+      return true;
+    } catch (e) {
+      if (e.status === 401) window.location.reload();
+      notify(e.message);
+      return false;
+    }
+  };
   const updateMember = (id, patch) => {
     setData((d) => ({ ...d, members: d.members.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
     if (live && 'notes' in patch) saveSoon('m' + id, 'notes', { kind: 'member', id, text: patch.notes }, saved);
@@ -161,7 +188,7 @@ export default function App({ live }) {
   const openBooking = (id) => { setMemberId(null); setBookingId(id); };
   const openMember = (id) => { setBookingId(null); setMemberId(id); };
 
-  const ctx = { ...data, members: data.members.filter((m) => m.category), memberById, openBooking, openMember, updateBooking, updateMember, updateStorage, setView, notify, refreshData: refresh, prices, setPrices, setContacts };
+  const ctx = { ...data, members: data.members.filter((m) => m.category), memberById, openBooking, openMember, updateBooking, updateMember, updateStorage, setView, notify, refreshData: refresh, changeBooking, canChange: !!(live && data.canChange), isAdmin: !!live?.user.admin, prices, setPrices, setContacts };
   const exports = [
     ['All bookings (Excel)', () => downloadCsv('folic-all-bookings.csv',
       ['Booking #', 'Guest', 'Member #', 'Email', 'Phone', 'Resource', 'Check-in', 'Check-out', 'Nights', 'Subtotal', 'HST', 'Total', 'Status', 'Payment', 'Notes'],
@@ -223,7 +250,7 @@ export default function App({ live }) {
         <header className="topbar">
           <div>
             <div className="today">{fmtLong(TODAY)}</div>
-            <div className="eyebrow">{live ? 'Live from folic.ca, view only' : 'Demo date · sample data'}</div>
+            <div className="eyebrow">{live ? (data.canChange ? 'Live from folic.ca' : 'Live from folic.ca, view only') : 'Demo date · sample data'}</div>
           </div>
           <div className="top-right">
             <button className="jump-btn" onClick={() => setPaletteOpen(true)} aria-label="Search">

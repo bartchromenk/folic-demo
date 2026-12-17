@@ -164,7 +164,7 @@ export default function Help({ setView }) {
         <h1>How to use Camp Manager</h1>
         <button className="btn ghost no-print" onClick={() => window.print()}>Print this guide</button>
       </div>
-      <p className="lede">Short steps for everyday jobs. {LIVE ? 'Nothing you do here changes a booking on folic.ca.' : 'You cannot break anything here: this is a demo, and Reset sample data puts everything back.'}</p>
+      <p className="lede">Short steps for everyday jobs. {LIVE ? 'When an administrator has turned it on, Approve, Payment received, Cancel and Edit change the booking on folic.ca, with the same emails and card charges as WordPress.' : 'You cannot break anything here: this is a demo, and Reset sample data puts everything back.'}</p>
 
       <Card title={'New here? Try these ' + (TOUR.length === 5 ? 'five' : 'four') + ' things'} className="no-print" action={<span className="muted">{done.length} of {TOUR.length} done</span>}>
         {TOUR.map((t, i) => (

@@ -736,3 +736,18 @@ td.num .sub { white-space: nowrap; font-size: 12px; }
 .team-row .grow { min-width: 200px; }
 .team-admin { display: flex; align-items: center; gap: 10px; margin: 4px 0 18px; cursor: pointer; }
 .team-admin input { width: 20px; height: 20px; accent-color: var(--wine); }
+
+/* Live changes to folic.ca: say what will happen, then wait for a yes */
+.confirm-box { margin-top: 22px; padding: 16px 18px; border: 1px solid #ead9d9; border-radius: 12px; background: #fdf8f7; }
+.confirm-box > strong { display: block; font-size: 15px; margin-bottom: 6px; }
+.confirm-box p { margin: 0 0 4px; line-height: 1.5; }
+.confirm-box .drawer-actions { margin-top: 14px; }
+.edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 12px 0; }
+.edit-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #6b6262; }
+.edit-grid label.wide { grid-column: 1 / -1; }
+.edit-grid input, .edit-grid select { font: inherit; font-size: 15px; font-weight: 400; color: inherit; padding: 9px 10px; border: 1px solid #ddd3d3; border-radius: 8px; background: #fff; min-width: 0; }
+.form-error { color: #b42318; font-weight: 600; }
+.small-print { font-size: 12.5px; margin-top: 10px; }
+.btn.ghost.danger { color: #b42318; }
+.sure { display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
+@media (max-width: 520px) { .edit-grid { grid-template-columns: 1fr; } }

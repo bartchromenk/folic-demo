@@ -7,7 +7,7 @@ import { Avatar, Card, Empty, PayBadge, downloadCsv } from './ui.jsx';
 const SINGLE_UNITS = RESOURCES.filter((r) => r.single && r.type !== 'hall');
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export default function Dashboard({ bookings, memberById, openBooking, openMember, updateBooking, setView, notify, refreshData }) {
+export default function Dashboard({ bookings, memberById, openBooking, openMember, updateBooking, setView, notify, refreshData, canChange }) {
   const rules = buildBriefing(bookings, memberById);
   // On the live site Claude writes the summary; the rule-built one shows while it loads or if it fails.
   const [ai, setAi] = useState({ state: LIVE ? 'loading' : 'off' });
@@ -157,6 +157,7 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
               </span>
               <span className="amount">{money(b.total)}</span>
               {!LIVE && <button className="btn small" onClick={() => updateBooking(b.id, { status: 'approved', payStatus: b.method === 'card' ? 'paid' : 'awaiting_etransfer' })}>Approve</button>}
+              {canChange && <button className="btn small" onClick={() => openBooking(b.id)}>Review</button>}
             </div>
           ))}
           {pending.length > 5 && <button className="link more" onClick={() => setView('bookings', 'approve')}>and {pending.length - 5} more pending, see them all</button>}
@@ -168,6 +169,7 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
               </span>
               <span className="amount">{money(b.total)}</span>
               {!LIVE && <button className="btn small ghost" onClick={() => updateBooking(b.id, { payStatus: 'paid' })}>Mark received</button>}
+              {canChange && <button className="btn small ghost" onClick={() => openBooking(b.id)}>Review</button>}
             </div>
           ))}
         </Card>
