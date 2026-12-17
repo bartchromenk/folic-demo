@@ -9,7 +9,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import Anthropic from '@anthropic-ai/sdk';
 import { mapSnapshot } from './map.mjs';
+import { summaryEnabled, writeSummary } from './summary.mjs';
 
 const scrypt = promisify(scryptCb);
 const { PORT = 10000, FOLIC_URL = 'https://folic.ca', FOLIC_KEY = '', SETUP_CODE = '', DATA_DIR = './data', INSECURE_LOCAL = '' } = process.env;
@@ -144,6 +146,20 @@ const PRIVATE = {
     return dataNow();
   },
   'POST /api/sync': async () => { if (Date.now() - syncedAt > SYNC_STALE / 4) await sync(); return dataNow(); },
+  'GET /api/summary': async () => {
+    if (!summaryEnabled()) return { off: true };
+    try {
+      return await writeSummary(dataNow());
+    } catch (e) {
+      if (e instanceof Stop) throw e;
+      console.error('summary failed:', e.message);
+      const why = e instanceof Anthropic.AuthenticationError ? 'The Claude key on the server is not working.'
+        : e instanceof Anthropic.RateLimitError ? 'Claude is busy. Try again in a minute.'
+        : e instanceof Anthropic.APIError ? 'Claude could not be reached.'
+        : e.message;
+      throw new Stop(503, why);
+    }
+  },
   'POST /api/notes': (req, body) => {
     const notes = { booking: store.bookingNotes, member: store.memberNotes }[body.kind];
     const id = str(body.id, 40);

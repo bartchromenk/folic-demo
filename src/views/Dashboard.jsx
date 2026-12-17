@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { buildBriefing, briefingText } from '../briefing.js';
-import { LIVE } from '../live.js';
+import { LIVE, api } from '../live.js';
 import { SEASON, TODAY, addDays, fmtDate, weekday, money, money0, resourceById, RESOURCES, TYPE_LABEL } from '../data.js';
 import { Avatar, Card, Empty, PayBadge, downloadCsv } from './ui.jsx';
 
@@ -8,7 +8,20 @@ const SINGLE_UNITS = RESOURCES.filter((r) => r.single && r.type !== 'hall');
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export default function Dashboard({ bookings, memberById, openBooking, openMember, updateBooking, setView }) {
-  const briefing = buildBriefing(bookings, memberById);
+  const rules = buildBriefing(bookings, memberById);
+  // On the live site Claude writes the summary; the rule-built one shows while it loads or if it fails.
+  const [ai, setAi] = useState({ state: LIVE ? 'loading' : 'off' });
+  const [plain, setPlain] = useState(false);
+  useEffect(() => {
+    if (!LIVE) return;
+    let gone = false;
+    api('GET', 'summary')
+      .then((out) => { if (!gone) setAi(out.off ? { state: 'off' } : { state: 'ready', ...out }); })
+      .catch((e) => { if (!gone) setAi({ state: 'failed', error: e.message }); });
+    return () => { gone = true; };
+  }, [bookings]);
+  const useAi = ai.state === 'ready' && !plain;
+  const briefing = useAi ? { ...rules, headline: ai.headline, points: ai.points.map((text) => ({ text, tone: 'ai' })) } : rules;
   const [copied, setCopied] = useState(false);
   const copyBriefing = async () => {
     try { await navigator.clipboard.writeText(briefingText(briefing)); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch (e) { /* clipboard blocked: the Print button still works */ }
@@ -65,7 +78,13 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
           <ul className="brief-points">
             {briefing.points.map((p, i) => <li key={i} className={'tone-' + p.tone}>{p.text}</li>)}
           </ul>
-          <div className="brief-foot">Written automatically from today's bookings.</div>
+          <div className="brief-foot">
+            {useAi ? 'Written by Claude from the bookings. Check the details before acting on them.'
+              : ai.state === 'loading' ? 'Claude is writing today\'s summary…'
+              : ai.state === 'failed' ? 'Claude summary not available (' + ai.error + '). Showing the standard briefing.'
+              : 'Written automatically from today\'s bookings.'}
+            {ai.state === 'ready' && <> <button className="link no-print" onClick={() => setPlain(!plain)}>{plain ? 'Show Claude\'s summary' : 'Show the standard briefing'}</button></>}
+          </div>
         </section>
 
         <section className="card roster">
