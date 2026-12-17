@@ -19,7 +19,7 @@ const TOPICS = [
       'Open Today. The daily briefing tells you who is arriving, who is leaving and what needs attention.',
       'Check "Who is in camp tonight". Export list saves it as a spreadsheet.',
       'Press Print to put the briefing and the list on paper for the gate or the office.',
-      'Click any number tile to see the bookings behind it.',
+      'Click a number, such as Arriving today, to see the bookings behind it.',
     ],
   },
   {
