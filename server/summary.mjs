@@ -4,6 +4,7 @@
 // last initial, units, dates, statuses and amounts. Never emails, phone
 // numbers, addresses, card details or staff notes.
 import Anthropic from '@anthropic-ai/sdk';
+import { createHash } from 'node:crypto';
 
 const MODEL = 'claude-opus-5-5';
 const DAILY_LIMIT = 150; // a ceiling on cost if something keeps asking
@@ -61,9 +62,10 @@ export function factSheet(d) {
   ].join('\n\n');
 }
 
-// One summary per copy of the data: the server reads folic.ca every 5 minutes.
+// A new summary only when the facts change, not on every 5-minute read of folic.ca.
 export async function writeSummary(d) {
-  const key = d.today + '|' + d.syncedAt;
+  const facts = factSheet(d);
+  const key = createHash('sha256').update(facts).digest('hex');
   if (cached?.key === key) return cached.out;
   if (usedToday.day !== d.today) usedToday = { day: d.today, n: 0 };
   if (usedToday.n >= DAILY_LIMIT) throw new Error('The summary limit for today has been reached.');
@@ -77,7 +79,7 @@ export async function writeSummary(d) {
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     system: SYSTEM,
-    messages: [{ role: 'user', content: factSheet(d) }],
+    messages: [{ role: 'user', content: facts }],
   });
   if (response.stop_reason === 'refusal') throw new Error('Claude did not write a summary this time.');
   const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
