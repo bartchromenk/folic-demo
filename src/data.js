@@ -22,7 +22,8 @@ export const money = (n) =>
   '$' + Number(n).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const money0 = (n) => '$' + Math.round(n).toLocaleString('en-CA');
 
-// ── Resources and the 2027 price list (after the 20% increase) ─────────────
+// ── Resources and the rates the sample bookings were charged ───────────────
+// The editable price list lives in prices.js and forms.js.
 const CABIN_IDS = [24, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
 export const RESOURCES = [
   ...CABIN_IDS.map((id, i) => ({
@@ -30,28 +31,11 @@ export const RESOURCES = [
   })),
   { id: 22, name: 'Cottage', type: 'cottage', night: 240, week: 1560, single: true },
   { id: 23, name: 'Conference Centre', type: 'hall', night: 0, single: true },
-  { id: 1027, name: 'Short Term Camping', type: 'camping', night: 57.6, week: 372, month: 948, season: 2520 },
-  { id: 1025, name: 'Tent Site', type: 'tent', night: 57.6 },
+  { id: 1027, name: 'Short Term Camping', type: 'camping', night: 58, week: 372, month: 948, season: 2520 },
+  { id: 1025, name: 'Tent Site', type: 'tent', night: 58 },
 ];
 export const resourceById = Object.fromEntries(RESOURCES.map((r) => [r.id, r]));
 export const TYPE_LABEL = { cabin: 'Cabins', cottage: 'Cottage', hall: 'Hall', camping: 'RV camping', tent: 'Tent' };
-
-export const RATE_CARD = [
-  { item: 'Cabin', night: 96, week: 546 },
-  { item: 'Cottage', night: 240, week: 1560 },
-  { item: 'Campsite (RV, serviced)', night: 57.6, week: 372, month: 948, season: 2520 },
-  { item: 'Tent site', night: 57.6 },
-  { item: 'Boat Launch & Docking', night: 18, week: 90, season: 174 },
-  { item: 'Serviced Slip', night: 48, week: 310, month: 790, season: 2100 },
-  { item: 'Guest Pass package (4 passes)', season: 180 },
-  { item: 'RV / Boat storage', note: '$1.50 per foot, per month' },
-  { item: 'Trailer transfer to compound', flat: 50 },
-  { item: 'Trailer transfer to site', flat: 75 },
-];
-export const MEMBERSHIP_CARD = [
-  { item: 'Full or Family', day: 12, week: 75, season: 250, carload: 30, pickleball: 100 },
-  { item: 'Associate or Friend', day: 15, week: 85, season: 275, carload: 40, pickleball: 125 },
-];
 
 export function lodgingCost(resource, nights) {
   let left = nights;
@@ -108,6 +92,7 @@ function buildMembers() {
   return members;
 }
 
+const HALL_OPTIONS = [['Saturday to Sunday, both halls', 630], ['Single-day rental', 594], ['Saturday to Sunday, both halls', 630], ['Single-day rental', 594]];
 const HALL_EVENTS = ['Retirement reception', 'Family reunion', 'Detachment social', 'Wedding reception', 'Anniversary dinner', 'Training day', 'Memorial gathering'];
 
 function buildBookings(members) {
@@ -141,6 +126,7 @@ function buildBookings(members) {
       subtotal, hst, total: Math.round((subtotal + hst) * 100) / 100,
       created: addDays(start, -between(6, 75)),
       event: extra.event || '',
+      option: extra.option || '',
       notes: '',
     });
   };
@@ -156,7 +142,8 @@ function buildBookings(members) {
 
   const hall = resourceById[23];
   ['2027-06-26', '2027-07-10', '2027-07-17', '2027-07-24', '2027-08-07', '2027-08-21'].forEach((day) => {
-    push(hall, day, 1, { quote: pick([450, 600, 750, 900]), people: between(30, 110), event: pick(HALL_EVENTS) });
+    const [option, quote] = pick(HALL_OPTIONS);
+    push(hall, day, 1, { quote, option, people: between(30, 110), event: pick(HALL_EVENTS) });
   });
 
   const camping = resourceById[1027];
@@ -191,9 +178,21 @@ function buildStorage(members) {
   });
 }
 
+// The boxes on the Contact Us picture. Roles match the real list; the people are made up.
+export const sampleContacts = () => [
+  ['President', 'Marcel Whitlock', 'president@example.com', ''],
+  ['Vice-President', 'Fiona Carling', 'vicepresident@example.com', ''],
+  ['Treasurer', '', 'treasurer@example.com', ''],
+  ['Secretary', 'Owen Lachance', 'secretary@example.com', ''],
+  ['Camp Manager', 'Gord Merrick', 'campmanager@example.com', '613-555-0142'],
+  ['Ops Administrator', 'Renee Joly (Interim)', 'office@example.com', ''],
+  ['Head Lifeguard', 'TBD', 'swimming@example.com', ''],
+  ['Feedback', '', 'board@example.com', ''],
+].map(([role, name, email, phone], i) => ({ id: i + 1, role, name, email, phone }));
+
 export function buildSampleData() {
   const members = buildMembers();
-  return { members, bookings: buildBookings(members), storage: buildStorage(members) };
+  return { members, bookings: buildBookings(members), storage: buildStorage(members), contacts: sampleContacts() };
 }
 
 export const STATUS_LABEL = { pending: 'Pending', approved: 'Approved', cancelled: 'Cancelled' };

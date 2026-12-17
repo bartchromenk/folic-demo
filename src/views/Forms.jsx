@@ -1,14 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Card } from './ui.jsx';
-import { DEFAULTS, DOCS, PAGE, buildPdf, cleaner, fieldsOf, fitSize, roughWidth } from '../forms.js';
+import { DOCS, PAGE, buildPdf, cleaner, fieldsOf, fitSize, roughWidth, tidyPrice } from '../forms.js';
 
-const STORE_KEY = 'folic-crm-form-edits-v2';
 const pct = (n, of) => (n / of) * 100 + '%';
 const FONT = { bold: 'bold 1em Arial, Helvetica, sans-serif', regular: '1em Arial, Helvetica, sans-serif', serif: 'bold 1em "Times New Roman", Times, serif' };
-
-function loadEdits() {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE_KEY)) }; } catch (e) { return { ...DEFAULTS }; }
-}
 
 // One printed value on the preview, placed at the same baseline the PDF uses.
 function Overlay({ d, value, highlight }) {
@@ -25,15 +20,16 @@ function Overlay({ d, value, highlight }) {
       <span style={{
         font: FONT[d.font], fontSize: (size / PAGE.w) * 100 + 'cqw', lineHeight: 1,
         top: pct(top - y0, y1 - y0),
-        ...(d.align === 'center' ? { left: pct(d.x - x0, x1 - x0), transform: 'translateX(-50%)' } : { left: pct(d.x - x0, x1 - x0) }),
+        ...(d.align === 'center' ? { left: pct(d.x - x0, x1 - x0), transform: 'translateX(-50%)' } : d.align === 'right' ? { right: pct(x1 - d.x, x1 - x0) } : { left: pct(d.x - x0, x1 - x0) }),
       }}>{text}</span>
     </div>
   );
 }
 
-export default function Forms({ notify }) {
-  const [docKey, setDocKey] = useState(DOCS[0].key);
-  const [values, setValues] = useState(loadEdits);
+// The values are the shared price list (plus the years and deposit), so a price changed
+// here also changes on the Price list screen, and the other way round.
+export default function Forms({ notify, prices: values, setPrices: setValues, initialDoc }) {
+  const [docKey, setDocKey] = useState(initialDoc || DOCS[0].key);
   const [highlight, setHighlight] = useState(true);
   const [busy, setBusy] = useState(false);
   const [previewSeen, setPreviewSeen] = useState(true);
@@ -47,10 +43,6 @@ export default function Forms({ notify }) {
   }, []);
   const doc = DOCS.find((d) => d.key === docKey);
   const fields = fieldsOf(doc);
-
-  useEffect(() => {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(values)); } catch (e) { /* edits stay for this visit only */ }
-  }, [values]);
 
   const set = (id, value) => setValues((v) => ({ ...v, [id]: value }));
   const changed = (f) => values[f.id] !== f.value;
@@ -78,7 +70,7 @@ export default function Forms({ notify }) {
   const input = (f) => (
     <label key={f.id} className={'form-field' + (changed(f) ? ' changed' : '') + (f.wide ? ' wide' : '') + (f.kind === 'year' ? ' plain' : '')}>
       <span>{f.label}</span>
-      <input inputMode="decimal" value={values[f.id]} placeholder={f.optional ? 'blank' : ''} onChange={(e) => set(f.id, cleaner(f)(e.target.value))} aria-label={f.label} />
+      <input inputMode="decimal" value={values[f.id]} placeholder={f.optional ? 'blank' : ''} onChange={(e) => set(f.id, cleaner(f)(e.target.value))} onBlur={(e) => f.kind === 'price' && set(f.id, tidyPrice(e.target.value))} aria-label={f.label} />
       {changed(f) && <button type="button" className="link" onClick={() => set(f.id, f.value)}>{f.value ? 'was ' + (f.kind === 'price' ? '$' : '') + f.value : 'was blank'}</button>}
     </label>
   );
@@ -86,7 +78,7 @@ export default function Forms({ notify }) {
   return (
     <div className="page">
       <div className="page-head"><h1>Forms</h1></div>
-      <p className="lede">Pick a form, change a price or the year, check it on the page, then download the new PDF. No designer or developer needed.</p>
+      <p className="lede">Pick a form, change a price or the year, check it on the page, then download the new PDF. Prices are shared with the Price list.</p>
 
       <div className="doc-tabs" role="tablist">
         {DOCS.map((d) => (

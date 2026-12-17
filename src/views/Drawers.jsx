@@ -1,5 +1,6 @@
 import React from 'react';
-import { CATEGORY_LABEL, MEMBERSHIP_CARD, STATUS_LABEL, fmtDate, money, resourceById } from '../data.js';
+import { CATEGORY_LABEL, STATUS_LABEL, fmtDate, money, resourceById } from '../data.js';
+import { priceOf } from '../prices.js';
 import { Drawer, Field, PayBadge, StatusBadge, downloadCsv } from './ui.jsx';
 
 export function BookingDrawer({ booking: b, memberById, updateBooking, openMember, onClose }) {
@@ -30,7 +31,7 @@ export function BookingDrawer({ booking: b, memberById, updateBooking, openMembe
 
       <h3>Charges</h3>
       <div className="charges">
-        <div><span>{r.type === 'hall' ? 'Hall rental (quoted)' : r.name + ', ' + b.nights + (b.nights === 1 ? ' night' : ' nights')}</span><span>{money(b.subtotal)}</span></div>
+        <div><span>{r.type === 'hall' ? 'Hall rental: ' + b.option : r.name + ', ' + b.nights + (b.nights === 1 ? ' night' : ' nights')}</span><span>{money(b.subtotal)}</span></div>
         <div><span>HST 13%</span><span>{money(b.hst)}</span></div>
         <div className="total"><span>Total</span><span>{money(b.total)}</span></div>
         <div className="muted">Paying by {b.method === 'card' ? 'credit card' : 'e-Transfer'}</div>
@@ -53,11 +54,11 @@ export function BookingDrawer({ booking: b, memberById, updateBooking, openMembe
   );
 }
 
-export function MemberDrawer({ member: m, bookings, storage, updateMember, openBooking, onClose }) {
+export function MemberDrawer({ member: m, bookings, storage, prices, updateMember, openBooking, onClose }) {
   const mine = bookings.filter((b) => b.memberId === m.id);
   const spend = mine.filter((b) => b.status !== 'cancelled').reduce((s, b) => s + b.total, 0);
   const units = storage.filter((s) => s.memberId === m.id);
-  const fees = MEMBERSHIP_CARD[['full', 'family'].includes(m.category) ? 0 : 1];
+  const seasonFee = priceOf(prices, ['full', 'family'].includes(m.category) ? 'app_full_season' : 'app_assoc_season');
   const exportMember = () =>
     downloadCsv('folic-member-' + m.number + '.csv',
       ['Member #', 'Name', 'Category', 'Member since', '2027 season pass', 'Email', 'Phone', 'City', 'Record', 'Resource', 'From', 'To', 'Total', 'Status'],
@@ -89,7 +90,7 @@ export function MemberDrawer({ member: m, bookings, storage, updateMember, openB
           </select>
         </label>
         <button className="btn ghost small" onClick={() => updateMember(m.id, { seasonPass: !m.seasonPass })}>
-          {m.seasonPass ? 'Remove season pass' : 'Add 2027 season pass (' + money(fees.season) + ' + HST)'}
+          {m.seasonPass ? 'Remove season pass' : 'Add 2027 season pass (' + money(seasonFee) + ' + HST)'}
         </button>
         <button className="btn ghost small" onClick={exportMember}>Export this member</button>
       </div>

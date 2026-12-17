@@ -42,18 +42,18 @@ const applicationSections = (lang) => [
   {
     title: 'Membership fees',
     rows: [
-      memberRow('full', 'Full or Family', 239.4, ['250', '75', '12', '30', '100']),
-      memberRow('assoc', 'Associate or Friend', 319.1, ['275', '85', '15', '40', '125']),
+      memberRow('full', 'Full or Family', 239.4, ['300', '90', '15', '36', '200']),
+      memberRow('assoc', 'Associate or Friend', 319.1, ['330', '102', '18', '48', '250']),
     ],
   },
   {
     title: 'Lodging and services',
     rows: [
-      lodgingRow('campsite', 'Campsite', 409.6, { season: '2,520', month: '948', week: '372', night: '57.60' }),
+      lodgingRow('campsite', 'Campsite', 409.6, { season: '2,520', month: '948', week: '372', night: '58' }),
       lodgingRow('cottage', 'Cottage', 439.3, { week: '1,560', night: '240' }),
       lodgingRow('cabin', 'Cabin', 466.3, { week: '546', night: '96' }),
       lodgingRow('boat', 'Boat Launch and Docking', 494.8, { season: '300', week: '90', night: '18' }),
-      lodgingRow('slip', 'Serviced Slip', 522.4, { season: '2,100', month: '790', week: '310', night: '48' }),
+      lodgingRow('slip', 'Serviced Slip', 522.4, { season: '2,520', month: '948', week: '372', night: '58' }),
       lodgingRow('guest', 'Guest Pass package', 563.7, { season: '180' }),
     ],
   },
@@ -66,9 +66,8 @@ const storageSections = [
     rows: [{
       key: 'year', title: null,
       fields: [{
-        id: 'sto_year', label: 'Season year (title and rates heading)', kind: 'year', wide: true, value: '2026',
+        id: 'sto_year', label: 'Year on the storage rates heading', kind: 'year', wide: true, value: '2026',
         draws: [
-          { cover: [80, 138, 126, 158], bg: WHITE, align: 'left', x: 83.13, baseline: 153.04, size: 16, font: 'serif', text: same },
           { cover: [19, 276.5, 222, 290.5], bg: BEIGE, align: 'left', x: 19.56, baseline: 286.49, size: 9, font: 'bold', text: (v) => 'Storage Rates ' + v + ' / Frais d’entreposage ' + v },
         ],
       }],
@@ -77,10 +76,10 @@ const storageSections = [
   {
     title: 'Membership fee for non-members',
     rows: [{
-      key: 'member', title: 'Charged when the owner is not already a seasonal member',
+      key: 'member', title: 'Charged when the owner is not already a seasonal member. This is the same season fee printed on the application form, so changing it here changes it there too.',
       fields: [
-        { id: 'sto_fee_full', label: 'Full or Family', kind: 'price', wide: true, value: '250', draws: [{ ...cell(506.5, 208.3, 16), baseline: 217.34, size: 9.96 }] },
-        { id: 'sto_fee_assoc', label: 'Associate or Friend', kind: 'price', wide: true, value: '275', draws: [{ ...cell(507, 249.0, 16), baseline: 258.02, size: 9.96 }] },
+        { id: 'app_full_season', label: 'Full or Family', kind: 'price', wide: true, value: '300', draws: [{ ...cell(506.5, 208.3, 16), baseline: 217.34, size: 9.96 }] },
+        { id: 'app_assoc_season', label: 'Associate or Friend', kind: 'price', wide: true, value: '330', draws: [{ ...cell(507, 249.0, 16), baseline: 258.02, size: 9.96 }] },
       ],
     }],
   },
@@ -103,12 +102,28 @@ const storageSections = [
   },
 ];
 
-/* ---------- Hall rental application (one bilingual page, no printed prices) ---------- */
+/* ---------- Hall rental application (one bilingual page) ---------- */
+const hallPrice = (id, label, value, right, baseline) => ({
+  id, label, kind: 'price', wide: true, value,
+  draws: [{ cover: [right - 112, baseline - 9.2, right + 0.8, baseline + 2.6], bg: WHITE, align: 'right', x: right, baseline, size: 9, font: 'bold', text: (v) => '$' + v + ' + 13% HST / TVH' }],
+});
 const hallSections = [
+  {
+    title: 'Rental options',
+    rows: [{
+      key: 'options', title: 'The guest has to pick one of these. Prices are before HST.',
+      fields: [
+        hallPrice('hall_fri_both', 'Friday to Sunday, both halls', '834', 283.9, 315.99),
+        hallPrice('hall_fri_single', 'Friday to Sunday, single hall', '714', 580.9, 315.99),
+        hallPrice('hall_sat_both', 'Saturday to Sunday, both halls', '630', 283.9, 335.99),
+        hallPrice('hall_single_day', 'Single-day rental', '594', 580.9, 335.99),
+      ],
+    }],
+  },
   {
     title: 'Deposit',
     rows: [{
-      key: 'deposit', title: 'The form has no prices printed on it. You can pre-print the deposit amount in the Deposit box, or leave it blank to be filled in by hand.',
+      key: 'deposit', title: 'You can pre-print the deposit amount in the Deposit box, or leave it blank to be filled in by hand.',
       fields: [{
         id: 'hall_deposit', label: 'Deposit amount', kind: 'price', optional: true, value: '',
         draws: [{ cover: null, align: 'left', x: 260, baseline: 678.82, size: 9, font: 'regular', maxW: 104, text: same }],
@@ -129,6 +144,13 @@ export const DEFAULTS = Object.fromEntries(DOCS.flatMap(fieldsOf).map((f) => [f.
 
 export const cleanPrice = (v) => v.replace(/[^0-9.,]/g, '').slice(0, 9);
 export const cleanYear = (v) => v.replace(/[^0-9]/g, '').slice(0, 4);
+// Tidies a typed price when the box is left: 2600 becomes 2,600 and 58.5 becomes 58.50.
+export const toNumber = (v) => parseFloat(String(v).replace(/,/g, ''));
+export const tidyPrice = (v) => {
+  const n = toNumber(v);
+  if (Number.isNaN(n)) return '';
+  return Number.isInteger(n) ? n.toLocaleString('en-CA') : n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
 export const cleaner = (f) => (f.kind === 'year' ? cleanYear : cleanPrice);
 
 // Width available to a draw's text, and a rough text width used by the on-screen preview.
@@ -165,7 +187,8 @@ export async function buildPdf(doc, values) {
       const font = fonts[d.font];
       const text = d.text(values[f.id]);
       const size = fitSize(text, d, (t, s) => font.widthOfTextAtSize(t, s));
-      const x = d.align === 'center' ? d.x - font.widthOfTextAtSize(text, size) / 2 : d.x;
+      const width = font.widthOfTextAtSize(text, size);
+      const x = d.align === 'center' ? d.x - width / 2 : d.align === 'right' ? d.x - width : d.x;
       page.drawText(text, { x, y: PAGE.h - d.baseline, size, font, color: rgb(0, 0, 0) });
     });
   });

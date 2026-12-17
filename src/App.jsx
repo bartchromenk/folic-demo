@@ -7,13 +7,16 @@ import Members from './views/Members.jsx';
 import Storage from './views/Storage.jsx';
 import Rates from './views/Rates.jsx';
 import Forms from './views/Forms.jsx';
+import Contacts from './views/Contacts.jsx';
+import Help from './views/Help.jsx';
+import { PRICE_DEFAULTS, loadPrices, savePrices } from './prices.js';
 import { BookingDrawer, MemberDrawer } from './views/Drawers.jsx';
 import Palette from './views/Palette.jsx';
 import Login from './views/Login.jsx';
 import { downloadCsv } from './views/ui.jsx';
 import { resourceById, CATEGORY_LABEL, STATUS_LABEL, PAY_LABEL } from './data.js';
 
-const STORE_KEY = 'folic-crm-sample-v1';
+const STORE_KEY = 'folic-crm-sample-v2';
 const SESSION_KEY = 'folic-crm-demo-signed-in';
 const viewFromHash = () => window.location.hash.slice(1);
 
@@ -25,12 +28,16 @@ const NAV = [
   { key: 'storage', label: 'RV & boat storage', short: 'Storage', icon: 'M2 16V9h13l4 4h3v3M6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z' },
   { key: 'forms', label: 'Forms', short: 'Forms', icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4' },
   { key: 'rates', label: 'Price list', short: 'Prices', icon: 'M12 3v18M16 7H10a3 3 0 000 6h4a3 3 0 010 6H7' },
+  { key: 'contacts', label: 'Contact list', short: 'Contacts', icon: 'M4 5h16v14H4zM9 12a2 2 0 100-4 2 2 0 000 4zM6 16c0-2 1.5-2.5 3-2.5s3 .5 3 2.5M14.5 9.5H18M14.5 13H18' },
+  { key: 'help', label: 'How to use', short: 'How to use', icon: 'M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9.5a2.5 2.5 0 113.5 2.300c-.7.4-1 .9-1 1.700M12 16.800v.1' },
 ];
+// Phones show the first four screens as tabs and the rest behind More.
+const PHONE_TABS = 4;
 
 function loadData() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (saved && saved.bookings && saved.members && saved.storage) return saved;
+    if (saved && saved.bookings && saved.members && saved.storage && saved.contacts) return saved;
   } catch (e) { /* fall through to fresh sample data */ }
   return buildSampleData();
 }
@@ -42,10 +49,14 @@ export default function App() {
   const signOut = () => { try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* nothing stored */ } setBookingId(null); setMemberId(null); setSignedIn(false); };
 
   const [view, setViewState] = useState(() => (NAV.some((n) => n.key === viewFromHash()) ? viewFromHash() : 'dashboard'));
-  const [bookingsView, setBookingsView] = useState(null);
+  const [subView, setSubView] = useState(null); // the bookings view or form to open on
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [prices, setPrices] = useState(loadPrices);
+  useEffect(() => { savePrices(prices); }, [prices]);
   // Each screen change is a history entry, so the browser or phone Back button works.
   const setView = (key, sub) => {
-    setBookingsView(sub || null);
+    setSubView(sub || null);
+    setMoreOpen(false);
     if (viewFromHash() !== key) window.location.hash = key;
     setViewState(key);
     window.scrollTo(0, 0);
@@ -100,12 +111,13 @@ export default function App() {
     setData((d) => ({ ...d, storage: d.storage.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
     if (patch.paid) notify('Storage unit ' + id + ' marked paid');
   };
-  const resetData = () => { setBookingId(null); setMemberId(null); setData(buildSampleData()); notify('Sample data reset'); };
+  const setContacts = (change) => setData((d) => ({ ...d, contacts: change(d.contacts) }));
+  const resetData = () => { setBookingId(null); setMemberId(null); setData(buildSampleData()); setPrices({ ...PRICE_DEFAULTS }); notify('Sample data reset'); };
 
   const openBooking = (id) => { setMemberId(null); setBookingId(id); };
   const openMember = (id) => { setBookingId(null); setMemberId(id); };
 
-  const ctx = { ...data, memberById, openBooking, openMember, updateBooking, updateMember, updateStorage, setView, notify };
+  const ctx = { ...data, memberById, openBooking, openMember, updateBooking, updateMember, updateStorage, setView, notify, prices, setPrices, setContacts };
   const exports = [
     ['All bookings (Excel)', () => downloadCsv('folic-all-bookings.csv',
       ['Booking #', 'Guest', 'Member #', 'Email', 'Phone', 'Resource', 'Check-in', 'Check-out', 'Nights', 'Subtotal', 'HST', 'Total', 'Status', 'Payment', 'Notes'],
@@ -117,7 +129,7 @@ export default function App() {
       ['ID', 'Owner', 'Member #', 'Type', 'Make', 'Length ft', 'Plate', 'From', 'Months', 'Monthly', 'Total with HST', 'Paid'],
       data.storage.map((s) => { const m = memberById[s.memberId]; return [s.id, m.name, m.number, s.type, s.make, s.lengthFt, s.plate, s.from, s.months, s.monthly.toFixed(2), s.total.toFixed(2), s.paid ? 'Yes' : 'No']; }))],
     ['Full backup (JSON)', () => {
-      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const url = URL.createObjectURL(new Blob([JSON.stringify({ ...data, prices }, null, 2)], { type: 'application/json' }));
       const a = document.createElement('a'); a.href = url; a.download = 'folic-backup.json'; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }],
@@ -134,14 +146,18 @@ export default function App() {
         <img className="logo" src="/folic-logo.png" alt="Friends of Long Island Centre" />
         <div className="product">Camp Manager</div>
         <nav>
-          {NAV.map((n) => (
-            <button key={n.key} className={'nav-item' + (view === n.key ? ' active' : '')} onClick={() => setView(n.key)}>
+          {NAV.map((n, i) => (
+            <button key={n.key} className={'nav-item' + (view === n.key ? ' active' : '') + (i >= PHONE_TABS ? ' in-more' : '')} onClick={() => setView(n.key)}>
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={n.icon} /></svg>
               <span className="nav-long">{n.label}</span>
               <span className="nav-short">{n.short}</span>
               {n.key === 'bookings' && pendingCount > 0 && <em className="count">{pendingCount}</em>}
             </button>
           ))}
+          <button className={'nav-item more-tab' + (moreOpen || NAV.findIndex((n) => n.key === view) >= PHONE_TABS ? ' active' : '')} onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>
+            <span className="nav-short">More</span>
+          </button>
         </nav>
         <div className="sidebar-foot">
           <div className="sample-note">Every name and booking here is made up for the demo.</div>
@@ -177,16 +193,31 @@ export default function App() {
           </div>
         </header>
         {view === 'dashboard' && <Dashboard {...ctx} />}
-        {view === 'bookings' && <Bookings {...ctx} initialView={bookingsView} />}
+        {view === 'bookings' && <Bookings {...ctx} initialView={subView} />}
         {view === 'calendar' && <CalendarView {...ctx} />}
         {view === 'members' && <Members {...ctx} />}
         {view === 'storage' && <Storage {...ctx} />}
-        {view === 'forms' && <Forms notify={notify} />}
-        {view === 'rates' && <Rates />}
+        {view === 'forms' && <Forms {...ctx} initialDoc={subView} />}
+        {view === 'rates' && <Rates {...ctx} />}
+        {view === 'contacts' && <Contacts {...ctx} />}
+        {view === 'help' && <Help setView={setView} />}
         <div className="mobile-foot">
           Every name and booking here is made up for the demo.<br /><button className="link" onClick={resetData}>Reset sample data</button> · <button className="link" onClick={signOut}>Sign out</button>
         </div>
       </main>
+
+      {moreOpen && (
+        <div className="more-wrap" onClick={() => setMoreOpen(false)}>
+          <div className="more-sheet" role="menu" aria-label="More screens" onClick={(e) => e.stopPropagation()}>
+            {NAV.slice(PHONE_TABS).map((n) => (
+              <button key={n.key} role="menuitem" className={view === n.key ? 'on' : ''} onClick={() => setView(n.key)}>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={n.icon} /></svg>
+                {n.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {toast && <div key={toast.id} className="toast" role="status">{toast.text}</div>}
       {paletteOpen && <Palette nav={NAV} {...ctx} onClose={() => setPaletteOpen(false)} />}

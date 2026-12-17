@@ -1,8 +1,9 @@
 import React from 'react';
 import { addDays, fmtDate, money } from '../data.js';
+import { priceOf } from '../prices.js';
 import { Card } from './ui.jsx';
 
-export default function Storage({ storage, memberById, openMember, updateStorage }) {
+export default function Storage({ storage, memberById, openMember, updateStorage, prices }) {
   const owed = storage.filter((s) => !s.paid).reduce((t, s) => t + s.total, 0);
   const feet = storage.reduce((t, s) => t + s.lengthFt, 0);
   return (
@@ -44,7 +45,7 @@ export default function Storage({ storage, memberById, openMember, updateStorage
             </tbody>
           </table>
         </div>
-        <div className="table-foot">Storage is $1.50 per foot, per month. Transfers are $50 to the compound and $75 back to the site.</div>
+        <div className="table-foot">New units are charged {money(priceOf(prices, 'sto_rate'))} per foot, per month. Transfers are {money(priceOf(prices, 'sto_to_storage'))} to the compound and {money(priceOf(prices, 'sto_to_site'))} back to the site.</div>
       </Card>
     </div>
   );
