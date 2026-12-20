@@ -15,6 +15,7 @@ export default function LiveGate({ mode, token, message, onDone }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -56,7 +57,13 @@ export default function LiveGate({ mode, token, message, onDone }) {
       {mode === 'setup' && field('Your name', 'text', 'name', name, setName)}
       {mode === 'setup' && field('Email', 'email', 'username', email, setEmail)}
       {mode === 'login' && field('Username', 'text', 'username', email, setEmail, { autoCapitalize: 'none', spellCheck: false })}
-      {field(fresh ? 'New password, at least 12 characters' : 'Password', 'password', fresh ? 'new-password' : 'current-password', password, setPassword, fresh ? { minLength: 12 } : {})}
+      <div className="login-field">
+        <label htmlFor="cm-password"><span>{fresh ? 'New password, at least 12 characters' : 'Password'}</span></label>
+        <div className="password-box">
+          <input id="cm-password" type={show ? 'text' : 'password'} autoComplete={fresh ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} required autoCapitalize="none" spellCheck={false} {...(fresh ? { minLength: 12 } : {})} />
+          <button type="button" className="show-password" onClick={() => setShow((v) => !v)} aria-pressed={show} aria-controls="cm-password">{show ? 'Hide' : 'Show'}</button>
+        </div>
+      </div>
       {error && <p className="login-error" role="alert">{error}</p>}
       <button className="btn login-btn" type="submit" disabled={busy}>{busy ? 'One moment…' : button}</button>
       {mode === 'login' && <p className="login-note">Forgot your password? Ask your Camp Manager administrator for a new link.</p>}

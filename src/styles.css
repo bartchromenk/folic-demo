@@ -554,6 +554,11 @@ a.link { text-decoration: none; }
 .login-field span { display: block; font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
 .login-field input { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; font: inherit; font-size: 16px; color: var(--ink); background: #fff; }
 .login-field input:focus { outline: none; border-color: var(--wine); box-shadow: 0 0 0 3px var(--wine-tint); }
+.password-box { position: relative; }
+.password-box input { padding-right: 72px; }
+.show-password { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--wine); padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.show-password:hover { background: var(--wine-tint); }
+.show-password:focus-visible { outline: 2px solid var(--wine); outline-offset: 1px; }
 .login-btn { width: 100%; padding: 14px 18px; font-size: 16px; margin-top: 6px; border-radius: 12px; }
 .login-note { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); text-align: center; line-height: 1.5; }
 @media (max-width: 1100px) {
