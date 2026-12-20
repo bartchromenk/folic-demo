@@ -14,7 +14,7 @@ import { mapSnapshot } from './map.mjs';
 import { summaryEnabled, writeSummary } from './summary.mjs';
 
 const scrypt = promisify(scryptCb);
-const { PORT = 10000, FOLIC_URL = 'https://folic.ca', FOLIC_KEY = '', SETUP_CODE = '', DATA_DIR = './data', INSECURE_LOCAL = '' } = process.env;
+const { PORT = 10000, FOLIC_URL = 'https://folic.ca', FOLIC_KEY = '', SETUP_CODE = '', CAMP_USERNAME = 'campmanager', CAMP_PASSWORD = '', DATA_DIR = './data', INSECURE_LOCAL = '' } = process.env;
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const STORE = path.join(DATA_DIR, 'store.json');
 const SYNC_EVERY = 5 * 60e3, SYNC_STALE = 60e3, SESSION_MS = 12 * 3600e3, INVITE_MS = 7 * 864e5, MIN_PASSWORD = 12;
@@ -106,6 +106,21 @@ const hashPassword = async (password, salt = randomBytes(16).toString('hex')) =>
 const checkPassword = async (password, saved) => same(await hashPassword(password, saved.split(':')[0]), saved);
 const DUMMY = await hashPassword(randomBytes(16).toString('hex'));
 
+// The shared staff sign-in. The password lives only in the server settings (CAMP_PASSWORD),
+// never in this public code. While it is set, the account is kept in place at every start,
+// so there is no first-time setup.
+const SHARED_ID = 'shared-login';
+if (CAMP_PASSWORD) {
+  const name = cleanEmail(CAMP_USERNAME) || 'campmanager';
+  let shared = store.users.find((u) => u.id === SHARED_ID);
+  if (!shared) { shared = { id: SHARED_ID, name: 'Camp Manager', email: name, admin: true, password: null }; store.users.push(shared); }
+  if (shared.email !== name || !shared.password || !(await checkPassword(CAMP_PASSWORD, shared.password))) {
+    shared.email = name; shared.admin = true; shared.password = await hashPassword(CAMP_PASSWORD);
+    for (const [k, v] of Object.entries(store.sessions)) if (v.user === SHARED_ID) delete store.sessions[k];
+  }
+  save();
+}
+
 const fails = new Map(); // too many wrong passwords: wait 15 minutes
 const blocked = (key) => { const f = fails.get(key); if (f && f.until < Date.now()) { fails.delete(key); return false; } return !!f && f.n >= (key.startsWith('ip:') ? 30 : key.startsWith('account:') ? 60 : 8); };
 const fail = (key) => { const f = fails.get(key) || { n: 0 }; fails.set(key, { n: f.n + 1, until: Date.now() + 15 * 60e3 }); };
@@ -159,7 +174,7 @@ const PUBLIC = {
     if (blocked(ip) || blocked(key) || blocked(account)) throw new Stop(429, 'Too many tries. Wait 15 minutes, then try again.');
     const user = store.users.find((u) => u.email === email && u.password);
     const ok = await checkPassword(str(body.password, 200), user?.password || DUMMY);
-    if (!user || !ok) { fail(ip); fail(key); fail(account); throw new Stop(401, 'That email and password do not match.'); }
+    if (!user || !ok) { fail(ip); fail(key); fail(account); throw new Stop(401, 'That username and password do not match.'); }
     fails.delete(key);
     return { headers: startSession(user), body: { ok: true } };
   },

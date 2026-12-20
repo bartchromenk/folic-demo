@@ -54,7 +54,8 @@ export default function LiveGate({ mode, token, message, onDone }) {
       <p className="muted">{lede}</p>
       {mode === 'setup' && field('Setup code', 'password', 'off', code, setCode)}
       {mode === 'setup' && field('Your name', 'text', 'name', name, setName)}
-      {mode !== 'invite' && field('Email', 'email', 'username', email, setEmail)}
+      {mode === 'setup' && field('Email', 'email', 'username', email, setEmail)}
+      {mode === 'login' && field('Username', 'text', 'username', email, setEmail, { autoCapitalize: 'none', spellCheck: false })}
       {field(fresh ? 'New password, at least 12 characters' : 'Password', 'password', fresh ? 'new-password' : 'current-password', password, setPassword, fresh ? { minLength: 12 } : {})}
       {error && <p className="login-error" role="alert">{error}</p>}
       <button className="btn login-btn" type="submit" disabled={busy}>{busy ? 'One moment…' : button}</button>

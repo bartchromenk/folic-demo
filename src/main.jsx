@@ -11,6 +11,11 @@ const root = createRoot(document.getElementById('root'));
 // have to be in place before App is imported.
 async function start() {
   if (!LIVE) {
+    // The public demo link opens the real Camp Manager. The made-up demo is still at ?demo.
+    if (window.location.hostname === 'folic-demo.onrender.com' && !new URLSearchParams(window.location.search).has('demo')) {
+      window.location.replace('https://folic-camp-manager.onrender.com/');
+      return;
+    }
     const { default: App } = await import('./App.jsx');
     root.render(<App />);
     return;
