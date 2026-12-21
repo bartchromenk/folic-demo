@@ -22,7 +22,8 @@ function resourceType(r) {
 const STATUS = { pending: 'pending', booked: 'approved', approved: 'approved', cancelled: 'cancelled', rejected: 'cancelled' };
 
 function payStatus(b, status, method) {
-  if (b.payment_status === 'paid') return 'paid';
+  // Marked paid with a $0 total: nothing was charged, so say so (plugin 1.79.0 does the same).
+  if (b.payment_status === 'paid') return num(b.total_cost) > 0 ? 'paid' : 'void';
   if (status === 'cancelled') return 'void';
   if (method === 'etransfer') return 'awaiting_etransfer';
   return method === 'card' ? 'card_on_file' : 'unpaid';
