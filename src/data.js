@@ -208,5 +208,5 @@ export function buildSampleData() {
 
 export const STATUS_LABEL = { pending: 'Pending', approved: 'Approved', cancelled: 'Cancelled' };
 export const PAY_LABEL = {
-  paid: 'Paid', card_on_file: 'Card on file', awaiting_etransfer: 'Awaiting e-Transfer', refunded: 'Refunded', void: 'Not charged', unpaid: 'Awaiting payment',
+  paid: 'Paid', card_on_file: 'Card on file', awaiting_etransfer: 'Awaiting e-Transfer', refunded: 'Refunded', void: 'Not charged', unpaid: 'Awaiting payment', partial: 'Part paid',
 };

@@ -4,9 +4,12 @@ import { SEASON, categoryOf, CATEGORY_LABEL, STATUS_LABEL, fmtDate, money, resou
 import { priceOf } from '../prices.js';
 import { Drawer, Field, PayBadge, StatusBadge, downloadCsv } from './ui.jsx';
 
-export function BookingDrawer({ booking: b, memberById, updateBooking, openMember, onClose, canChange, changeBooking, isAdmin }) {
+export function BookingDrawer({ booking: b, memberById, updateBooking, openMember, onClose, canChange, changeBooking, isAdmin, accounts, openPay, canPay }) {
   const m = memberById[b.memberId];
   const r = resourceById[b.resourceId];
+  const acct = accounts.find((a) => a.key === 'b' + b.id);
+  const canRecord = acct && acct.balance > 0 && b.status !== 'cancelled' && (!LIVE || canPay);
+  const payButton = canRecord && <button className="btn ghost" onClick={() => openPay(acct.key)}>Record a payment</button>;
   const approve = () => updateBooking(b.id, { status: 'approved', payStatus: b.method === 'card' ? 'paid' : 'awaiting_etransfer' });
   const cancel = () => updateBooking(b.id, { status: 'cancelled', payStatus: b.payStatus === 'paid' ? 'refunded' : 'void' });
 
@@ -35,6 +38,8 @@ export function BookingDrawer({ booking: b, memberById, updateBooking, openMembe
         <div><span>{r.type === 'hall' ? 'Hall rental: ' + b.option : r.name + ', ' + b.nights + (b.nights === 1 ? ' night' : ' nights')}</span><span>{money(b.subtotal)}</span></div>
         <div><span>HST 13%</span><span>{money(b.hst)}</span></div>
         <div className="total"><span>Total</span><span>{money(b.total)}</span></div>
+        {acct && acct.payments.length > 0 && <div><span>Received ({acct.payments.length} {acct.payments.length === 1 ? 'payment' : 'payments'})</span><span>{money(acct.paid)}</span></div>}
+        {acct && acct.payments.length > 0 && acct.balance > 0 && <div><span><strong>Still owed</strong></span><span><strong>{money(acct.balance)}</strong></span></div>}
         <div className="muted">Paying by {{ card: 'credit card', etransfer: 'e-Transfer', other: 'a method that was not recorded' }[b.method] || b.method}</div>
       </div>
 
@@ -47,10 +52,11 @@ export function BookingDrawer({ booking: b, memberById, updateBooking, openMembe
         onChange={(e) => updateBooking(b.id, { notes: e.target.value })}
       />
 
-      {LIVE && canChange ? <LiveActions b={b} m={m} changeBooking={changeBooking} isAdmin={isAdmin} />
+      {LIVE && canChange ? <LiveActions b={b} m={m} changeBooking={changeBooking} isAdmin={isAdmin} payButton={payButton} partPaid={!!acct && acct.payments.length > 0} />
         : LIVE ? <p className="muted">To approve, cancel or take payment, use Booking Calendar in WordPress. The change shows here within about 5 minutes. An administrator can let Camp Manager make these changes in WordPress under Booking Calendar, Camp Manager.</p> : <div className="drawer-actions">
         {b.status === 'pending' && <button className="btn" onClick={approve}>Approve booking</button>}
         {b.status === 'approved' && b.payStatus === 'awaiting_etransfer' && <button className="btn" onClick={() => updateBooking(b.id, { payStatus: 'paid' })}>Mark e-Transfer received</button>}
+        {payButton}
         {b.status !== 'cancelled' && <button className="btn danger" onClick={cancel}>Cancel booking</button>}
         {b.status === 'cancelled' && <button className="btn ghost" onClick={() => updateBooking(b.id, { status: 'pending', payStatus: b.method === 'card' ? 'card_on_file' : 'awaiting_etransfer' })}>Reopen as pending</button>}
       </div>}
@@ -67,7 +73,7 @@ function Shown({ className, children }) {
 
 // Live: each button runs the same step as in WordPress, after saying plainly
 // what will happen (card charges, emails) and waiting for a yes.
-function LiveActions({ b, m, changeBooking, isAdmin }) {
+function LiveActions({ b, m, changeBooking, isAdmin, payButton, partPaid }) {
   const [ask, setAsk] = useState(null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -81,6 +87,7 @@ function LiveActions({ b, m, changeBooking, isAdmin }) {
   const paid = b.payStatus === 'paid';
   const zero = b.total <= 0 ? ' The total is $0.00, so nothing will be charged. If that is wrong, use Edit booking to set the total first.' : '';
   const takes = paid ? 'It is already paid, so nothing more is charged.'
+    : partPaid ? 'This marks the rest as received. No card is charged, because a payment was already recorded by hand.'
     : card ? 'This charges ' + money(b.total) + ' to the card on file.' + zero
     : 'This records the ' + money(b.total) + ' as received. No card is charged.';
   const ASK = {
@@ -89,7 +96,7 @@ function LiveActions({ b, m, changeBooking, isAdmin }) {
     approve_later: { label: 'Approve, payment later', action: 'approve', extra: { payment: 'later' },
       text: paid ? 'Approves booking #' + b.id + ' and emails ' + m.name + ' that it is confirmed. It is already paid.'
         : 'Approves booking #' + b.id + ' and emails ' + m.name + ' that ' + money(b.total) + ' is still owed. No card is charged.' },
-    mark_paid: { label: card ? 'Payment received, charge card' : 'Payment received', action: 'mark_paid',
+    mark_paid: { label: card && !partPaid ? 'Payment received, charge card' : 'Payment received', action: 'mark_paid',
       text: 'Marks booking #' + b.id + ' paid and emails ' + m.name + ' that it is confirmed and paid. ' + takes },
     rejected: { label: 'Reject', action: 'rejected', danger: true, text: 'Marks booking #' + b.id + ' rejected on folic.ca and frees the dates. No email is sent.' },
     cancelled: { label: 'Cancel booking', action: 'cancelled', danger: true,
@@ -124,6 +131,7 @@ function LiveActions({ b, m, changeBooking, isAdmin }) {
     <>
       <div className="drawer-actions">
         {show.map((k) => <button key={k} className={'btn' + (ASK[k].danger ? ' danger' : '')} onClick={() => setAsk(k)}>{ASK[k].label}</button>)}
+        {payButton}
         <button className="btn ghost" onClick={() => setEditing(true)}>Edit booking</button>
         {isAdmin && <button className="btn ghost danger" onClick={() => setAsk('delete')}>Delete</button>}
       </div>

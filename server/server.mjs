@@ -63,7 +63,8 @@ function sync() {
 // ── Changes sent to folic.ca ─────────────────────────────────────────────
 // Each one runs the plugin's own code on folic.ca (same emails, same card
 // charges), then Camp Manager reads the bookings again so every screen agrees.
-const ACTIONS = new Set(['approve', 'mark_paid', 'pending', 'rejected', 'cancelled', 'edit', 'delete']);
+const ACTIONS = new Set(['approve', 'mark_paid', 'pending', 'rejected', 'cancelled', 'edit', 'delete', 'record_payment', 'remind']);
+const PAY_METHODS = new Set(['etransfer', 'card_terminal', 'cheque', 'cash', 'other']);
 const busy = new Set(); // one change at a time per booking: a double tap must not charge twice
 async function change(body, me) {
   const id = Number(body.id), action = String(body.action || '');
@@ -76,6 +77,14 @@ async function change(body, me) {
     const send = { id, action, by: me.name };
     if (action === 'approve') send.payment = body.payment === 'received' ? 'received' : 'later';
     if (action === 'edit') send.fields = body.fields && typeof body.fields === 'object' ? body.fields : {};
+    if (action === 'record_payment') {
+      const amount = Math.round(Number(body.amount) * 100) / 100;
+      if (!(amount > 0) || amount > 1e6) throw new Stop(400, 'Enter the amount that was received.');
+      Object.assign(send, {
+        amount, method: PAY_METHODS.has(body.method) ? body.method : 'other',
+        date: /^\d{4}-\d\d-\d\d$/.test(body.date || '') ? body.date : today(), note: str(body.note, 200), notify: body.notify !== false,
+      });
+    }
     let res;
     try {
       res = await fetch(FOLIC_URL.replace(/\/$/, '') + '/wp-json/pdm-crm/v1/booking', {
@@ -91,6 +100,7 @@ async function change(body, me) {
     if (res.status === 401) throw new Stop(502, 'folic.ca refused the connection key.');
     if (res.status === 403) throw new Stop(403, 'Changes from Camp Manager are turned off on folic.ca. An administrator can turn them on in WordPress under Booking Calendar, Camp Manager.');
     if (res.status === 404 && out.code === 'rest_no_route') throw new Stop(502, 'folic.ca needs Booking Calendar 1.78.0 or later to take changes from Camp Manager.');
+    if (res.status === 400 && out.error === 'Unknown change.') throw new Stop(502, 'folic.ca needs Booking Calendar 1.80.0 or later to record payments and send reminders.');
     if (!res.ok) { await fresh(); throw new Stop(res.status === 404 ? 404 : 400, out.error || out.message || 'folic.ca did not make the change.'); }
     console.log(`change by ${me.email}: #${id} ${action} -> ${out.code}`);
     await fresh();

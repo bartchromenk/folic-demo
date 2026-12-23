@@ -25,6 +25,7 @@ function payStatus(b, status, method) {
   // Marked paid with a $0 total: nothing was charged, so say so (plugin 1.79.0 does the same).
   if (b.payment_status === 'paid') return num(b.total_cost) > 0 ? 'paid' : 'void';
   if (status === 'cancelled') return 'void';
+  if (num(b.amount_paid) > 0) return 'partial';
   if (method === 'etransfer') return 'awaiting_etransfer';
   return method === 'card' ? 'card_on_file' : 'unpaid';
 }
@@ -91,8 +92,20 @@ export function mapSnapshot(snap, today) {
     return m;
   };
 
-  const bookings = [], storage = [];
+  const bookings = [], storage = [], dues = [];
   let skipped = 0;
+  // Money: what was paid by hand, what is owed, and when the website took a card.
+  const cents = (v) => Math.round(num(v) * 100) / 100;
+  const money = (b, status, total) => {
+    const isPaid = b.payment_status === 'paid';
+    const payments = (Array.isArray(b.payments) ? b.payments : []).map((p) => ({ amount: cents(p.amount), method: text(p.method) || 'other', date: isDate(p.date) ? p.date : '', note: text(p.note), by: text(p.by) }));
+    const paid = isPaid ? total : cents(payments.reduce((s, p) => s + p.amount, 0));
+    return {
+      payments, paid, cardOnFile: b.card_on_file === true,
+      balance: status === 'cancelled' || isPaid ? 0 : Math.max(0, cents(total - paid)),
+      paidOn: isPaid ? text(b.paid_at).slice(0, 10) : '', reminded: text(b.reminded_at).slice(0, 10),
+    };
+  };
   for (const b of snap.bookings) {
     if (!isDate(b.start_date) || !isDate(b.end_date) || b.end_date < b.start_date) { skipped++; continue; }
     const m = person(b);
@@ -110,7 +123,19 @@ export function mapSnapshot(snap, today) {
       });
     }
     const resource = known.get(Number(b.resource_id));
-    if (!resource) continue; // a membership or storage application, not a stay
+    if (!resource) {
+      // A membership or storage application, not a stay: it still has money to collect.
+      if (status !== 'cancelled') {
+        const what = b.storage ? 'Storage: ' + [b.storage.type, b.storage.make].filter(Boolean).join(' ')
+          : b.membership_fee_type ? 'Membership: ' + text(b.membership_fee_type).replace(/_/g, ' ') + ' pass' : 'Membership application';
+        dues.push({
+          id: Number(b.id), memberId: m.id, kind: b.storage ? 'storage' : 'membership', what, status, method,
+          payStatus: payStatus(b, status, method), date: b.start_date, created: text(b.created_at).slice(0, 10) || b.start_date,
+          hst: num(b.hst_amount), total, ...money(b, status, total),
+        });
+      }
+      continue;
+    }
 
     // The plugin stores the last night slept; the screens show the check-out day.
     const end = addDays(b.end_date, 1);
@@ -122,10 +147,13 @@ export function mapSnapshot(snap, today) {
       subtotal: num(b.subtotal) || Math.round((total - hst) * 100) / 100, hst, total,
       created: text(b.created_at).slice(0, 10) || b.start_date,
       event: '', option: b.rental_option || 'no option recorded', message: text(b.details), notes: '',
+      gate: text(b.gate_code), ...money(b, status, total),
     });
   }
 
   const members = [...people.values()].map(({ latest, ...m }) => ({ ...m, since: Number.isFinite(m.since) ? m.since : null, notes: '' }));
   // Plugin 1.78.0+ says whether Camp Manager may change bookings; older ones are read only.
-  return { resources, bookings, members, storage, prices: mapPrices(snap.prices || {}), skipped, canChange: snap.can_change === true };
+  // Plugin 1.80.0+ can record payments made outside the website and email reminders.
+  const canPay = snap.can_change === true && Array.isArray(snap.features) && snap.features.includes('payments');
+  return { resources, bookings, members, storage, dues, prices: mapPrices(snap.prices || {}), skipped, canChange: snap.can_change === true, canPay };
 }

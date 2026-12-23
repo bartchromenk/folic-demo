@@ -5,6 +5,9 @@ import Bookings from './views/Bookings.jsx';
 import CalendarView from './views/CalendarView.jsx';
 import Members from './views/Members.jsx';
 import Storage from './views/Storage.jsx';
+import Money, { PayDrawer } from './views/Money.jsx';
+import DaySheet from './views/DaySheet.jsx';
+import { buildAccounts } from './money.js';
 import Rates from './views/Rates.jsx';
 import Forms from './views/Forms.jsx';
 import Contacts from './views/Contacts.jsx';
@@ -27,6 +30,8 @@ const ALL_NAV = [
   { key: 'bookings', label: 'Bookings', short: 'Bookings', icon: 'M5 4h14v17H5zM8 8h8M8 12h8M8 16h5' },
   { key: 'calendar', label: 'Calendar', short: 'Calendar', icon: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5' },
   { key: 'members', label: 'Members', short: 'Members', icon: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6' },
+  { key: 'money', label: 'Money', short: 'Money', icon: 'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6zM6 9v.01M18 15v.01' },
+  { key: 'sheet', label: 'Daily sheet', short: 'Daily sheet', icon: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3' },
   { key: 'storage', label: 'RV & boat storage', short: 'Storage', icon: 'M2 16V9h13l4 4h3v3M6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z' },
   { key: 'forms', label: 'Forms', short: 'Forms', icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4' },
   { key: 'rates', label: 'Price list', short: 'Prices', icon: 'M12 3v18M16 7H10a3 3 0 000 6h4a3 3 0 010 6H7' },
@@ -47,8 +52,8 @@ function loadData(live) {
 }
 
 // Contacts start with the positions only, until staff fill them in.
-const fromServer = ({ bookings, members, storage, contacts, canChange }) => ({
-  bookings, members, storage, canChange: !!canChange,
+const fromServer = ({ bookings, members, storage, dues, contacts, canChange, canPay }) => ({
+  bookings, members, storage, dues: dues || [], canChange: !!canChange, canPay: !!canPay,
   contacts: contacts || sampleContacts().map((c) => ({ ...c, name: '', email: '', phone: '' })),
 });
 
@@ -91,6 +96,7 @@ export default function App({ live }) {
   }, [toast]);
   const [bookingId, setBookingId] = useState(null);
   const [memberId, setMemberId] = useState(null);
+  const [payKey, setPayKey] = useState(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
 
@@ -149,6 +155,9 @@ export default function App({ live }) {
     marked_paid: 'marked paid. The guest has been emailed.',
     updated: 'saved on folic.ca.',
     deleted: 'deleted from folic.ca.',
+    payment_recorded: 'payment recorded. The rest is still owed.',
+    payment_recorded_paid: 'payment recorded. It is now paid in full.',
+    reminder_sent: 'reminder emailed to the guest.',
   };
   const STATUS_DONE = { pending: 'moved back to pending.', rejected: 'rejected.', cancelled: 'cancelled.' };
   const changeBooking = async (id, action, extra = {}) => {
@@ -168,6 +177,23 @@ export default function App({ live }) {
       return false;
     }
   };
+  // Record money that came in outside the website. Live: saved on folic.ca. Demo: kept in the sample data.
+  const recordPayment = (account, entry) => {
+    if (live) return changeBooking(account.id, 'record_payment', entry);
+    const payments = [...account.payments, { amount: entry.amount, method: entry.method, date: entry.date, note: entry.note, by: 'You' }];
+    const full = entry.amount >= account.balance - 0.005;
+    if (account.stay) setData((d) => ({ ...d, bookings: d.bookings.map((b) => (b.id === account.id ? { ...b, payments, payStatus: full ? 'paid' : 'partial', paidOn: full ? entry.date : '' } : b)) }));
+    else setData((d) => ({ ...d, storage: d.storage.map((s) => (s.id === account.id ? { ...s, payments, paid: full, paidOn: full ? entry.date : '' } : s)) }));
+    notify(full ? 'Payment recorded. #' + account.id + ' is paid in full' : 'Payment recorded for #' + account.id);
+    return Promise.resolve(true);
+  };
+  const sendReminder = (account) => {
+    if (live) return changeBooking(account.id, 'remind');
+    const patch = (r) => (r.id === account.id ? { ...r, reminded: TODAY } : r);
+    setData((d) => (account.stay ? { ...d, bookings: d.bookings.map(patch) } : { ...d, storage: d.storage.map(patch) }));
+    notify('Reminder emailed to ' + account.name + ' (demo: nothing is really sent)');
+    return Promise.resolve(true);
+  };
   const updateMember = (id, patch) => {
     setData((d) => ({ ...d, members: d.members.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
     if (live && 'notes' in patch) saveSoon('m' + id, 'notes', { kind: 'member', id, text: patch.notes }, saved);
@@ -185,10 +211,12 @@ export default function App({ live }) {
   };
   const resetData = () => { setBookingId(null); setMemberId(null); setData(buildSampleData()); setPrices({ ...PRICE_DEFAULTS }); notify('Sample data reset'); };
 
-  const openBooking = (id) => { setMemberId(null); setBookingId(id); };
-  const openMember = (id) => { setBookingId(null); setMemberId(id); };
+  const openBooking = (id) => { setMemberId(null); setPayKey(null); setBookingId(id); };
+  const openMember = (id) => { setBookingId(null); setPayKey(null); setMemberId(id); };
+  const openPay = (key) => { setBookingId(null); setMemberId(null); setPayKey(key); };
+  const accounts = useMemo(() => buildAccounts(data, memberById), [data.bookings, data.storage, data.dues, memberById]);
 
-  const ctx = { ...data, members: data.members.filter((m) => m.category), memberById, openBooking, openMember, updateBooking, updateMember, updateStorage, setView, notify, refreshData: refresh, changeBooking, canChange: !!(live && data.canChange), isAdmin: !!live?.user.admin, prices, setPrices, setContacts };
+  const ctx = { ...data, accounts, openPay, recordPayment, sendReminder, canPay: !!(live && data.canPay), members: data.members.filter((m) => m.category), memberById, openBooking, openMember, updateBooking, updateMember, updateStorage, setView, notify, refreshData: refresh, changeBooking, canChange: !!(live && data.canChange), isAdmin: !!live?.user.admin, prices, setPrices, setContacts };
   const exports = [
     ['All bookings (Excel)', () => downloadCsv('folic-all-bookings.csv',
       ['Booking #', 'Guest', 'Member #', 'Email', 'Phone', 'Resource', 'Check-in', 'Check-out', 'Nights', 'Subtotal', 'HST', 'Total', 'Status', 'Payment', 'Notes'],
@@ -196,6 +224,9 @@ export default function App({ live }) {
     ['All members (Excel)', () => downloadCsv('folic-all-members.csv',
       ['Member #', 'First name', 'Last name', 'Category', 'Member since', 'Season pass', 'Email', 'Phone', 'City', 'Notes'],
       data.members.map((m) => [m.number, m.first, m.last, categoryOf(m), m.since, m.seasonPass ? 'Yes' : 'No', m.email, m.phone, m.city, m.notes]))],
+    ['Money owed (Excel)', () => downloadCsv('folic-money-owed.csv',
+      ['Booking #', 'Name', 'For', 'Starts', 'Status', 'Total', 'Received', 'Still owed', 'Days since booked'],
+      accounts.filter((a) => a.balance > 0 && a.status !== 'cancelled').map((a) => [a.id, a.name, a.what, a.date, STATUS_LABEL[a.status], a.total.toFixed(2), a.paid.toFixed(2), a.balance.toFixed(2), a.age]))],
     ['Storage units (Excel)', () => downloadCsv('folic-storage.csv',
       ['ID', 'Owner', 'Member #', 'Type', 'Make', 'Length ft', 'Plate', 'From', 'Months', 'Monthly', 'Total with HST', 'Paid'],
       data.storage.map((s) => { const m = memberById[s.memberId]; return [s.id, m.name, m.number, s.type, s.make, s.lengthFt, s.plate, s.from, s.months, s.monthly.toFixed(2), s.total.toFixed(2), s.paid ? 'Yes' : 'No']; }))],
@@ -208,6 +239,7 @@ export default function App({ live }) {
   const pendingCount = data.bookings.filter((b) => b.status === 'pending').length;
   const booking = bookingId && data.bookings.find((b) => b.id === bookingId);
   const member = memberId && memberById[memberId];
+  const payAccount = payKey && accounts.find((a) => a.key === payKey);
 
   if (!signedIn) return <Login onSignIn={signIn} />;
 
@@ -278,6 +310,8 @@ export default function App({ live }) {
         {view === 'bookings' && <Bookings {...ctx} initialView={subView} />}
         {view === 'calendar' && <CalendarView {...ctx} />}
         {view === 'members' && <Members {...ctx} />}
+        {view === 'money' && <Money {...ctx} initialView={subView} />}
+        {view === 'sheet' && <DaySheet {...ctx} />}
         {view === 'storage' && <Storage {...ctx} />}
         {view === 'forms' && <Forms {...ctx} initialDoc={subView} />}
         {view === 'rates' && <Rates {...ctx} />}
@@ -305,6 +339,7 @@ export default function App({ live }) {
       {paletteOpen && <Palette nav={NAV} {...ctx} onClose={() => setPaletteOpen(false)} />}
       {booking && <BookingDrawer booking={booking} {...ctx} onClose={() => setBookingId(null)} />}
       {member && <MemberDrawer member={member} {...ctx} onClose={() => setMemberId(null)} />}
+      {payAccount && <PayDrawer key={payAccount.key + payAccount.paid} account={payAccount} {...ctx} onClose={() => setPayKey(null)} />}
     </div>
   );
 }

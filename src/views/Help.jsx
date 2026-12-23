@@ -71,6 +71,26 @@ const DEMO_TOPICS = [
     ],
   },
   {
+    key: 'money', title: 'See who owes money and record a payment', go: ['money'], open: 'Open Money',
+    steps: [
+      'Open Money. Money owed lists every approved booking, storage unit and membership that is not paid in full, oldest first.',
+      'Click a row and type what came in: the amount, the date and how it was paid (e-Transfer, card terminal, cheque or cash). Part payments are fine; the rest stays owed.',
+      'When the payments add up to the total, the booking is marked paid.',
+      'Press Send a reminder to email the guest what is still owed and how to pay.',
+      'Needs a price lists bookings that came in with no price. Open one, press Edit booking and type the total.',
+      'Payments received lists everything that came in between two dates, with the HST split out. Export for the books saves it as a spreadsheet.',
+    ],
+    note: 'Recording a payment here never charges a card.',
+  },
+  {
+    key: 'sheet', title: 'Print the daily sheet', go: ['sheet'], open: 'Open the daily sheet',
+    steps: [
+      'Open Daily sheet. It lists who arrives, who leaves and who is staying over, with the unit, phone number, gate code and anything still owed.',
+      'Use the arrows or the date box to look at another day, such as tomorrow.',
+      'Press Print. The Done column is for ticking by hand.',
+    ],
+  },
+  {
     key: 'prices', title: 'Change a price', go: ['rates'], open: 'Open the price list',
     steps: [
       'Open Price list and press Edit prices.',

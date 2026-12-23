@@ -7,7 +7,8 @@ import { Avatar, Card, Empty, PayBadge, downloadCsv } from './ui.jsx';
 const SINGLE_UNITS = RESOURCES.filter((r) => r.single && r.type !== 'hall');
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export default function Dashboard({ bookings, memberById, openBooking, openMember, updateBooking, setView, notify, refreshData, canChange }) {
+export default function Dashboard({ bookings, memberById, openBooking, openMember, updateBooking, setView, notify, refreshData, canChange, accounts }) {
+  const owedAll = accounts.filter((a) => a.status === 'approved' && a.balance > 0);
   const rules = buildBriefing(bookings, memberById);
   // On the live site Claude writes the summary; the rule-built one shows while it loads or if it fails.
   const [ai, setAi] = useState({ state: LIVE ? 'loading' : 'off' });
@@ -134,12 +135,12 @@ export default function Dashboard({ bookings, memberById, openBooking, openMembe
         <button className="kpi" onClick={() => setView('bookings', 'out')}><div className="kpi-num">{departures.length}</div><div className="kpi-label">Departing today</div></button>
         <button className="kpi" onClick={() => setView('calendar')}><div className="kpi-num">{unitsTonight}<span className="kpi-of"> / {SINGLE_UNITS.length}</span></div><div className="kpi-label">Cabins and cottage occupied tonight</div></button>
         <button className={'kpi' + (pending.length ? ' warn' : '')} onClick={() => setView('bookings', 'approve')}><div className="kpi-num">{pending.length}</div><div className="kpi-label">Waiting for approval</div></button>
-        <button className="kpi" onClick={() => setView('bookings', 'unpaid')}><div className="kpi-num">{money0(outstanding)}</div><div className="kpi-label">e-Transfers not yet received</div></button>
+        <button className={'kpi' + (owedAll.length ? ' warn' : '')} onClick={() => setView('money')}><div className="kpi-num">{money0(owedAll.reduce((s, a) => s + a.balance, 0))}</div><div className="kpi-label">Owed on {owedAll.length} approved {owedAll.length === 1 ? 'booking' : 'bookings'}</div></button>
         <div className="kpi"><div className="kpi-num">{money0(revenue)}</div><div className="kpi-label">Paid this season, before HST</div></div>
       </div>
 
       <div className="grid-2 no-print">
-        <Card title="Today at the camp">
+        <Card title="Today at the camp" action={<button className="link" onClick={() => setView('sheet')}>Daily sheet</button>}>
           {arrivals.length + departures.length === 0 && <Empty>No arrivals or departures today.</Empty>}
           {arrivals.length > 0 && <div className="list-label">Arrivals</div>}
           {arrivals.map((b) => row(b, 'in'))}
